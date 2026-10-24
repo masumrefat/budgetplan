@@ -4150,7 +4150,9 @@ let displayCurrency = localStorage.getItem('displayCurrency') || 'JPY';
 let syncTimeout = null;
 
 function createMonthTemplate(name) {
-  return { name, transactions: [], budgets: {}, budgetCurrencies: {}, budgetUpdatedAt: {}, fixedExpenses: [], plannedIncome: [] };
+  // fixedCarried / incomeCarried = this month has its own list (even if empty),
+  // so it no longer repeats the list of the month before.
+  return { name, transactions: [], budgets: {}, budgetCurrencies: {}, budgetUpdatedAt: {}, fixedExpenses: [], plannedIncome: [], fixedCarried: false, incomeCarried: false };
 }
 
 function createYearData() {
@@ -4166,6 +4168,10 @@ function defaultState() {
     years: { [String(currentYear)]: createYearData() },
     chat: { messages: [], clearedAt: null },
     deleted: {},              // id -> ms timestamp of every deleted entry (so a delete is never undone by a merge)
+    repeatFrom: currentYMKey(), // 'YYYY-MM': from this month on, budgets / fixed bills / planned income repeat every month
+    yearlyCosts: [],          // bills that come once a year: { id, name, category, amount, currency, dueMonth }
+    goals: [],                // savings goals: { id, name, target, currency, deadline 'YYYY-MM' }
+    goalMoves: [],            // money added to (+) or taken from (−) a goal: { id, goalId, amount, date, author }
   };
 }
 
@@ -4210,6 +4216,8 @@ function normalizeMonth(existing, name, yearKey, monthIdx) {
       currency: fe.currency ? fe.currency : 'JPY'
     })),
     plannedIncome: normalizeEntityList(existing.plannedIncome, 'pi', yearKey, monthIdx),
+    fixedCarried: !!existing.fixedCarried,
+    incomeCarried: !!existing.incomeCarried,
   };
 }
 
@@ -4227,6 +4235,10 @@ function normalizeState(rawState) {
       clearedAt: rawChat.clearedAt || null,
     },
     deleted: {},
+    repeatFrom: /^\d{4}-\d{2}$/.test(base.repeatFrom || '') ? base.repeatFrom : '',
+    yearlyCosts: normalizeEntityList(base.yearlyCosts, 'yc', 'top', 0),
+    goals: normalizeEntityList(base.goals, 'goal', 'top', 0),
+    goalMoves: normalizeEntityList(base.goalMoves, 'gm', 'top', 0),
   };
 
   Object.entries(plainObject(base.deleted)).forEach(([id, ts]) => {
@@ -4251,11 +4263,14 @@ function normalizeState(rawState) {
 }
 
 function loadLocal() {
+  let loaded = null;
   try {
     const raw = localStorage.getItem('familyBudgetState');
-    if (raw) return normalizeState(JSON.parse(raw));
+    if (raw) loaded = normalizeState(JSON.parse(raw));
   } catch(e) {}
-  return defaultState();
+  if (!loaded) loaded = defaultState();
+  ensureRepeatFrom(loaded); // budgets and bills repeat from this month on
+  return loaded;
 }
 
 function saveLocal() {
@@ -4298,6 +4313,18 @@ function entityStamp(item) {
 
 function nowIso() { return new Date().toISOString(); }
 
+// Merge two lists of entries by id: `b` keeps its order, `a` replaces an entry
+// only when its edit is newer, deleted ids are dropped.
+function mergeEntityArrays(listA, listB, deleted) {
+  const winners = new Map();
+  (listB || []).forEach(item => { if (!winners.has(item.id)) winners.set(item.id, item); });
+  (listA || []).forEach(item => {
+    const cur = winners.get(item.id);
+    if (!cur || entityStamp(item) > entityStamp(cur)) winners.set(item.id, item);
+  });
+  return [...winners.values()].filter(item => !(deleted && deleted[item.id]));
+}
+
 // Merge two states. When both sides changed the same thing at the same time,
 // `b` wins (we always pass the Drive copy as `b`, so every device settles on
 // the same result).
@@ -4309,7 +4336,12 @@ function mergeStates(a, b) {
     years: {},
     chat: { messages: [], clearedAt: null },
     deleted: {},
+    repeatFrom: '',
+    yearlyCosts: [], goals: [], goalMoves: [],
   };
+
+  // "Repeat from" month: the earliest one either device set
+  out.repeatFrom = [A.repeatFrom, B.repeatFrom].filter(Boolean).sort()[0] || '';
 
   // Deleted ids from both sides (keep the newest timestamp)
   [A.deleted, B.deleted].forEach(src => {
@@ -4348,6 +4380,9 @@ function mergeStates(a, b) {
         const ts = Number(src.budgetUpdatedAt[cat]) || 0;
         if (ts) mo.budgetUpdatedAt[cat] = ts;
       });
+      // "Has its own list" markers: once set on either device, they stay set
+      mo.fixedCarried = !!((ma && ma.fixedCarried) || (mb && mb.fixedCarried));
+      mo.incomeCarried = !!((ma && ma.incomeCarried) || (mb && mb.incomeCarried));
     }
   });
 
@@ -4374,6 +4409,11 @@ function mergeStates(a, b) {
       out.years[y].months[mi][kind].push(item);
     });
   });
+
+  // Yearly costs, savings goals and goal money: matched by id, newest edit wins
+  out.yearlyCosts = mergeEntityArrays(A.yearlyCosts, B.yearlyCosts, out.deleted);
+  out.goals = mergeEntityArrays(A.goals, B.goals, out.deleted);
+  out.goalMoves = mergeEntityArrays(A.goalMoves, B.goalMoves, out.deleted);
 
   // Chat: union by id, minus anything older than the last "Clear chat"
   const clearedA = Date.parse(A.chat.clearedAt || '') || 0;
@@ -4409,6 +4449,8 @@ function keepOnlyRecentLocalChanges(localState, sinceMs) {
       ['transactions', 'fixedExpenses', 'plannedIncome'].forEach(kind => {
         mo[kind] = (m[kind] || []).filter(item => entityStamp(item) > sinceMs);
       });
+      mo.fixedCarried = !!m.fixedCarried && mo.fixedExpenses.length > 0;
+      mo.incomeCarried = !!m.incomeCarried && mo.plannedIncome.length > 0;
       Object.keys(m.budgetUpdatedAt || {}).forEach(cat => {
         const ts = Number(m.budgetUpdatedAt[cat]) || 0;
         if (ts > sinceMs) {
@@ -4420,6 +4462,10 @@ function keepOnlyRecentLocalChanges(localState, sinceMs) {
     });
   });
   Object.entries(L.deleted || {}).forEach(([id, ts]) => { if (ts > sinceMs) out.deleted[id] = ts; });
+  out.repeatFrom = L.repeatFrom;
+  ['yearlyCosts', 'goals', 'goalMoves'].forEach(kind => {
+    out[kind] = (L[kind] || []).filter(item => entityStamp(item) > sinceMs);
+  });
   out.chat.messages = (L.chat.messages || []).filter(msg => (Date.parse(msg.createdAt || '') || 0) > sinceMs);
   if ((L.eurRateUpdatedAt || 0) > sinceMs) {
     out.eurRate = L.eurRate;
@@ -4446,6 +4492,8 @@ function removeEntriesByIds(kind, ids) {
       const before = (m[kind] || []).length;
       m[kind] = (m[kind] || []).filter(item => !idSet.has(item.id));
       removed += before - m[kind].length;
+      // A list that just got shorter is this month's own list, even if it is now empty
+      if (before !== m[kind].length && LIST_FLAG[kind]) m[LIST_FLAG[kind]] = true;
     });
   });
   ids.forEach(recordDeletion);
@@ -4459,10 +4507,13 @@ function setMonthBudget(monthObj, cat, amount, currency) {
   if (!monthObj.budgetUpdatedAt) monthObj.budgetUpdatedAt = {};
   const newAmt = Number(amount) || 0;
   const newCur = currency === 'EUR' ? 'EUR' : 'JPY';
-  const hadValue = Object.prototype.hasOwnProperty.call(monthObj.budgets, cat);
-  const oldAmt = Number(monthObj.budgets[cat] || 0);
-  const oldCur = monthObj.budgetCurrencies[cat] || 'JPY';
-  if (oldAmt === newAmt && oldCur === newCur && (hadValue || newAmt === 0)) return false;
+  // Compare with what the month shows now (its own value, or the one it repeats)
+  const current = monthBudgetEntry(monthObj, cat);
+  const oldAmt = current ? current.amount : 0;
+  const oldCur = current ? current.currency : 'JPY';
+  if (oldAmt === newAmt && (oldCur === newCur || newAmt === 0)) return false;
+  const pos = findMonthPos(monthObj);
+  if (pos) keepLaterMonthsAsTheyAre(pos.year, pos.monthIdx, 'budget', cat);
   monthObj.budgets[cat] = newAmt;
   monthObj.budgetCurrencies[cat] = newCur;
   monthObj.budgetUpdatedAt[cat] = Date.now();
@@ -4505,6 +4556,172 @@ if (window.CSS && !CSS.escape) {
 }
 function curYearData() { return ensureYearExists(currentYear); }
 function curMonth() { return curYearData().months[currentMonthIdx]; }
+
+// ════════════════════════════════════════════════
+// MONTHS THAT REPEAT
+// Budgets, fixed bills and planned income carry on by themselves. From the
+// month in `state.repeatFrom` on, a month that has no value of its own uses
+// the value of the month before. Nothing is copied ahead of time, so a change
+// made in this month also shows in all the months after it.
+// Changing a PAST month changes only that month: just before the change, the
+// month after it gets its own copy of what it had (keepLaterMonthsAsTheyAre).
+// ════════════════════════════════════════════════
+const REPEAT_MAX_STEPS = 600; // safety stop (50 years back)
+const LIST_FLAG = { fixedExpenses: 'fixedCarried', plannedIncome: 'incomeCarried' };
+
+function ymKey(year, monthIdx) { return `${year}-${String(monthIdx + 1).padStart(2, '0')}`; }
+function prevYM(year, monthIdx) { return monthIdx > 0 ? [year, monthIdx - 1] : [year - 1, 11]; }
+function nextYM(year, monthIdx) { return monthIdx < 11 ? [year, monthIdx + 1] : [year + 1, 0]; }
+function thisYM() { const d = new Date(); return [d.getFullYear(), d.getMonth()]; }
+function currentYMKey() { const [y, m] = thisYM(); return ymKey(y, m); }
+function isFutureMonth(year, monthIdx) { return ymKey(year, monthIdx) > currentYMKey(); }
+function isCurrentRealMonth(year, monthIdx) { return ymKey(year, monthIdx) === currentYMKey(); }
+function repeatsIn(year, monthIdx) { return !!state.repeatFrom && ymKey(year, monthIdx) >= state.repeatFrom; }
+function ensureRepeatFrom(target = state) {
+  if (target && !target.repeatFrom) target.repeatFrom = currentYMKey();
+}
+function locateMonth(year, monthIdx) {
+  const yd = state.years && state.years[String(year)];
+  return (yd && Array.isArray(yd.months) && yd.months[monthIdx]) || null;
+}
+// Where a month object sits in `state` → { year, monthIdx } (null for a loose copy)
+function findMonthPos(monthObj) {
+  if (!monthObj || !state.years) return null;
+  for (const y of Object.keys(state.years)) {
+    const idx = (state.years[y].months || []).indexOf(monthObj);
+    if (idx >= 0) return { year: Number(y), monthIdx: idx };
+  }
+  return null;
+}
+
+// ── Budgets ──
+function hasOwnBudget(monthObj, cat) {
+  return !!(monthObj && monthObj.budgets && Object.prototype.hasOwnProperty.call(monthObj.budgets, cat));
+}
+function budgetEntryFrom(monthObj, cat, inherited) {
+  return {
+    amount: Number(monthObj.budgets[cat]) || 0,
+    currency: (monthObj.budgetCurrencies || {})[cat] === 'EUR' ? 'EUR' : 'JPY',
+    inherited,
+  };
+}
+// Every category budget of a month: { cat: { amount, currency, inherited } }
+function getBudgetEntries(year, monthIdx) {
+  const out = {};
+  let y = year, m = monthIdx;
+  for (let step = 0; step < REPEAT_MAX_STEPS; step++) {
+    const mo = locateMonth(y, m);
+    if (mo && mo.budgets) {
+      Object.keys(mo.budgets).forEach(cat => { if (!out[cat]) out[cat] = budgetEntryFrom(mo, cat, step > 0); });
+    }
+    if (!repeatsIn(y, m)) break;
+    [y, m] = prevYM(y, m);
+  }
+  return out;
+}
+function getBudgetEntry(year, monthIdx, cat) {
+  let y = year, m = monthIdx;
+  for (let step = 0; step < REPEAT_MAX_STEPS; step++) {
+    const mo = locateMonth(y, m);
+    if (hasOwnBudget(mo, cat)) return budgetEntryFrom(mo, cat, step > 0);
+    if (!repeatsIn(y, m)) return null;
+    [y, m] = prevYM(y, m);
+  }
+  return null;
+}
+// The same for a month object (a loose copy that is not in `state` only has its own values)
+function monthBudgetEntries(monthObj) {
+  const pos = findMonthPos(monthObj);
+  if (pos) return getBudgetEntries(pos.year, pos.monthIdx);
+  const out = {};
+  Object.keys((monthObj && monthObj.budgets) || {}).forEach(cat => { out[cat] = budgetEntryFrom(monthObj, cat, false); });
+  return out;
+}
+function monthBudgetEntry(monthObj, cat) {
+  const pos = findMonthPos(monthObj);
+  if (pos) return getBudgetEntry(pos.year, pos.monthIdx, cat);
+  return hasOwnBudget(monthObj, cat) ? budgetEntryFrom(monthObj, cat, false) : null;
+}
+function monthBudgetYen(monthObj, cat) {
+  const e = monthBudgetEntry(monthObj, cat);
+  return e ? toYen(e.amount, e.currency) : 0;
+}
+// Sum of the expense-category budgets of a month, in yen
+function monthTotalBudgetYen(monthObj) {
+  const entries = monthBudgetEntries(monthObj);
+  return EXPENSE_CATS.reduce((s, cat) => s + (entries[cat] ? toYen(entries[cat].amount, entries[cat].currency) : 0), 0);
+}
+
+// ── Fixed bills ('fixedExpenses') and planned income ('plannedIncome') ──
+function hasOwnList(monthObj, kind) {
+  return !!monthObj && (!!monthObj[LIST_FLAG[kind]] || (monthObj[kind] || []).length > 0);
+}
+// A repeated entry gets the id it will have once this month keeps its own copy,
+// so both phones end up with the same id (no doubles after a sync).
+function repeatCopy(item, year, monthIdx) {
+  const sid = item.sid || item.id;
+  return { ...item, id: `${sid}@${ymKey(year, monthIdx)}`, sid, _repeated: true };
+}
+function stripRepeatMark(item) {
+  const copy = { ...item };
+  delete copy._repeated;
+  return copy;
+}
+function getMonthList(year, monthIdx, kind) {
+  let y = year, m = monthIdx;
+  for (let step = 0; step < REPEAT_MAX_STEPS; step++) {
+    const mo = locateMonth(y, m);
+    if (hasOwnList(mo, kind) || !repeatsIn(y, m)) {
+      const items = (mo && mo[kind]) || [];
+      return step === 0 ? items : items.map(item => repeatCopy(item, year, monthIdx));
+    }
+    [y, m] = prevYM(y, m);
+  }
+  return [];
+}
+function monthList(monthObj, kind) {
+  const pos = findMonthPos(monthObj);
+  return pos ? getMonthList(pos.year, pos.monthIdx, kind) : ((monthObj && monthObj[kind]) || []);
+}
+function monthFixed(monthObj) { return monthList(monthObj, 'fixedExpenses'); }
+function monthPlanned(monthObj) { return monthList(monthObj, 'plannedIncome'); }
+// For totals over several months: a month that has not started yet has no bills paid and no income yet.
+function monthFixedSoFar(monthObj) {
+  const pos = findMonthPos(monthObj);
+  return pos && isFutureMonth(pos.year, pos.monthIdx) ? [] : monthFixed(monthObj);
+}
+function monthPlannedSoFar(monthObj) {
+  const pos = findMonthPos(monthObj);
+  return pos && isFutureMonth(pos.year, pos.monthIdx) ? [] : monthPlanned(monthObj);
+}
+// Give a month its own list before changing it (copies what it repeats now).
+function ensureOwnList(year, monthIdx, kind) {
+  const mo = ensureYearExists(year).months[monthIdx];
+  if (!hasOwnList(mo, kind)) {
+    mo[kind] = getMonthList(year, monthIdx, kind).map(stripRepeatMark);
+  }
+  mo[LIST_FLAG[kind]] = true;
+  return mo[kind];
+}
+
+// Call BEFORE changing a month. When that month is in the past, the month
+// after it (if it has started) keeps what it shows now, so the change stays
+// in the past month. A change in this month or a future month carries on.
+//   what = 'budget' (with cat), 'fixedExpenses' or 'plannedIncome'
+function keepLaterMonthsAsTheyAre(year, monthIdx, what, cat) {
+  const [ny, nm] = nextYM(year, monthIdx);
+  if (isFutureMonth(ny, nm) || !repeatsIn(ny, nm)) return;
+  if (what === 'budget') {
+    const mo = ensureYearExists(ny).months[nm];
+    if (hasOwnBudget(mo, cat)) return;
+    const e = getBudgetEntry(ny, nm, cat);
+    // No time stamp: a real change made on the other phone always wins over this copy.
+    mo.budgets[cat] = e ? e.amount : 0;
+    mo.budgetCurrencies[cat] = e ? e.currency : 'JPY';
+  } else {
+    ensureOwnList(ny, nm, what);
+  }
+}
 
 // ════════════════════════════════════════════════
 // VIEW ACCESS HELPERS
@@ -4556,7 +4773,7 @@ function getBudgetLevel(spentYen, budgetYen) {
 // and Utilities, …) or if all its spending this month comes from Fixed Monthly Expenses.
 function isFixedCostCategory(month, cat) {
   if (CAT_KIND[cat] === 'fixed') return true;
-  const hasFixedBills = (month.fixedExpenses || []).some(fe => fe.category === cat);
+  const hasFixedBills = monthFixed(month).some(fe => fe.category === cat);
   const hasOtherSpending = (month.transactions || []).some(t => t.type === 'expense' && t.category === cat && countsInMonthly(t));
   return hasFixedBills && !hasOtherSpending;
 }
@@ -4913,6 +5130,7 @@ async function runDriveSync(email, force) {
   const localJsonBefore = canonicalJson(state);
   const localPart = firstSync ? keepOnlyRecentLocalChanges(state, remoteSavedAt) : state;
   const merged = mergeStates(localPart, remoteData);
+  ensureRepeatFrom(merged);
 
   let savedMeta = remote.meta;
   if (canonicalJson(merged) !== canonicalJson(remote.data)) {
@@ -5573,7 +5791,6 @@ function showAdjustBudgetsStep() {
 
   const ctx = overBudgetContext;
   const m = getOverBudgetMonth(ctx);
-  if (!m.budgetCurrencies) m.budgetCurrencies = {};
 
   // Build per-category rows. Highlight the category that triggered the warning.
   const list = document.getElementById('obmAdjustList');
@@ -5581,13 +5798,15 @@ function showAdjustBudgetsStep() {
   (m.transactions || []).filter(t => t.type === 'expense' && countsInMonthly(t) && t.id !== editingTxId).forEach(t => {
     byCat[t.category] = (byCat[t.category] || 0) + txAmountYen(t);
   });
-  (m.fixedExpenses || []).forEach(fe => {
+  monthFixed(m).forEach(fe => {
     byCat[fe.category] = (byCat[fe.category] || 0) + toYen(fe.amount, fe.currency || 'JPY');
   });
+  const budgetEntries = monthBudgetEntries(m);
 
   list.innerHTML = EXPENSE_CATS.map(c => {
-    const rawBudget = Number(m.budgets?.[c] || 0);
-    const cur = m.budgetCurrencies[c] || 'JPY';
+    const entry = budgetEntries[c];
+    const rawBudget = entry ? entry.amount : 0;
+    const cur = entry ? entry.currency : 'JPY';
     const budgetYen = toYen(rawBudget, cur);
     const spent = byCat[c] || 0;
     const left = budgetYen - spent;
@@ -5667,10 +5886,9 @@ function normalizeBudgetAmountForCurrency(amount, currency, allowNegative=false)
 
 // Add or remove budget by yen amount while preserving that category's stored currency.
 function applyBudgetYenDelta(monthObj, category, deltaYen, allowNegative=false) {
-  if (!monthObj.budgets) monthObj.budgets = {};
-  if (!monthObj.budgetCurrencies) monthObj.budgetCurrencies = {};
-  const cur = monthObj.budgetCurrencies[category] || 'JPY';
-  const currentRaw = Number(monthObj.budgets[category] || 0);
+  const entry = monthBudgetEntry(monthObj, category); // own value or the one repeated from earlier
+  const cur = entry ? entry.currency : 'JPY';
+  const currentRaw = entry ? entry.amount : 0;
   const currentYen = toYen(currentRaw, cur);
   const nextYen = currentYen + Number(deltaYen || 0);
   const newYen = allowNegative ? nextYen : Math.max(0, nextYen);
@@ -6049,18 +6267,16 @@ function getCategorySpentYen(monthObj, category, excludeId=null) {
     if (excludeId && t.id === excludeId) return;
     spent += txAmountYen(t);
   });
-  (monthObj.fixedExpenses || []).forEach(fe => {
+  monthFixed(monthObj).forEach(fe => {
     if (fe.category !== category) return;
     spent += toYen(fe.amount, fe.currency || 'JPY');
   });
   return spent;
 }
 
-// Helper: get budget in yen for a category in a given month
+// Helper: get budget in yen for a category in a given month (own or repeated)
 function getCategoryBudgetYen(monthObj, category) {
-  const amt = Number(monthObj.budgets?.[category] || 0);
-  const cur = (monthObj.budgetCurrencies && monthObj.budgetCurrencies[category]) || 'JPY';
-  return toYen(amt, cur);
+  return monthBudgetYen(monthObj, category);
 }
 
 
@@ -6468,53 +6684,16 @@ document.getElementById('addFixedBtn').addEventListener('click', ()=>{
   const amt=parseFloat(document.getElementById('fixedAmt').value||0);
   const cur=document.getElementById('fixedCur').value || 'JPY';
   if(!name||!(amt>0)) { toast('Fill name and amount', true); return; }
-  curMonth().fixedExpenses.push({id:uid(),name,category:cat,amount:amt,currency:cur,createdAt:nowIso()});
+  // Added from this month on (it repeats every month until you remove it)
+  keepLaterMonthsAsTheyAre(currentYear, currentMonthIdx, 'fixedExpenses');
+  ensureOwnList(currentYear, currentMonthIdx, 'fixedExpenses').push({id:uid(),name,category:cat,amount:amt,currency:cur,createdAt:nowIso()});
   document.getElementById('fixedName').value='';
   document.getElementById('fixedAmt').value='';
   document.getElementById('fixedCur').value='JPY';
   scheduleSave(); renderFixedExpenses(); renderBudgetPlanSummary();
-  toast('Fixed expense added ✓');
-});
-
-// Copy all fixed expenses from current month to next month
-document.getElementById('copyFixedToNextBtn').addEventListener('click', ()=>{
-  if(!canViewPrivateData()) { toast('Please sign in first', true); return; }
-  const m = curMonth();
-  if(!m.fixedExpenses || !m.fixedExpenses.length) { toast('No fixed expenses to copy', true); return; }
-
-  // Figure out next month/year
-  let nextYear = currentYear;
-  let nextMonthIdx = currentMonthIdx + 1;
-  if (nextMonthIdx > 11) { nextMonthIdx = 0; nextYear = currentYear + 1; }
-
-  const nextMonth = getMonthDataByYearAndIndex(nextYear, nextMonthIdx);
-  if(!nextMonth.fixedExpenses) nextMonth.fixedExpenses = [];
-
-  // Build a set of existing fixed expense signatures in the next month to avoid duplicates
-  const existing = new Set(nextMonth.fixedExpenses.map(fe => `${(fe.name||'').toLowerCase()}|${fe.category}|${fe.amount}|${fe.currency||'JPY'}`));
-
-  let added = 0, skipped = 0;
-  m.fixedExpenses.forEach(fe => {
-    const sig = `${(fe.name||'').toLowerCase()}|${fe.category}|${fe.amount}|${fe.currency||'JPY'}`;
-    if (existing.has(sig)) { skipped++; return; }
-    nextMonth.fixedExpenses.push({
-      id: uid(),
-      name: fe.name,
-      category: fe.category,
-      amount: fe.amount,
-      currency: fe.currency || 'JPY',
-      createdAt: nowIso()
-    });
-    existing.add(sig);
-    added++;
-  });
-
-  scheduleSave();
-  renderAll();
-  const monthLabel = `${MONTHS[nextMonthIdx]} ${nextYear}`;
-  if (added && skipped) toast(`Copied ${added} to ${monthLabel} (${skipped} already existed) ✓`);
-  else if (added) toast(`Copied ${added} fixed expense${added===1?'':'s'} to ${monthLabel} ✓`);
-  else toast(`All fixed expenses already exist in ${monthLabel}`, true);
+  toast(isFutureMonth(currentYear, currentMonthIdx) || isCurrentRealMonth(currentYear, currentMonthIdx)
+    ? 'Fixed expense added — it repeats every month ✓'
+    : `Fixed expense added to ${MONTHS[currentMonthIdx]} ✓`);
 });
 
 // Planned income
@@ -6525,11 +6704,14 @@ document.getElementById('addIncomeBtn').addEventListener('click', ()=>{
   const amt=parseFloat(document.getElementById('incAmt').value||0);
   const cur=document.getElementById('incCur').value;
   if(!name||!(amt>0)) { toast('Fill name and amount', true); return; }
-  curMonth().plannedIncome.push({id:uid(),name,category:cat,amount:amt,currency:cur,createdAt:nowIso()});
+  keepLaterMonthsAsTheyAre(currentYear, currentMonthIdx, 'plannedIncome');
+  ensureOwnList(currentYear, currentMonthIdx, 'plannedIncome').push({id:uid(),name,category:cat,amount:amt,currency:cur,createdAt:nowIso()});
   document.getElementById('incName').value='';
   document.getElementById('incAmt').value='';
   scheduleSave(); renderPlannedIncome(); renderBudgetPlanSummary();
-  toast('Income source added ✓');
+  toast(isFutureMonth(currentYear, currentMonthIdx) || isCurrentRealMonth(currentYear, currentMonthIdx)
+    ? 'Income source added — it repeats every month ✓'
+    : `Income source added to ${MONTHS[currentMonthIdx]} ✓`);
 });
 
 
@@ -6550,6 +6732,7 @@ function getRollingMonths(limit=12, beforeYear=currentYear, beforeMonthIdx=curre
     const yearData = state.years[String(year)];
     ((yearData && yearData.months) || []).forEach((month, idx) => {
       if (year > beforeYear || (year === beforeYear && idx >= beforeMonthIdx)) return;
+      // (only bills saved in that month count — bills that just repeat are not "activity")
       const activity = (month.transactions || []).length + (month.fixedExpenses || []).length;
       if (activity) out.push({ year, monthIdx: idx, month });
     });
@@ -6560,7 +6743,8 @@ function getRollingMonths(limit=12, beforeYear=currentYear, beforeMonthIdx=curre
 // Income for a month, counted ONCE per income category: the larger of
 // "planned" and "actually received". Before, planned + received were added
 // together, so a salary entered in both places was counted twice.
-function getMonthIncome(month) {
+// soFar = true: a month that has not started yet counts no planned income (for totals over several months)
+function getMonthIncome(month, soFar = false) {
   const actualByCat = {};
   const plannedByCat = {};
   (month.transactions || []).forEach(t => {
@@ -6568,7 +6752,7 @@ function getMonthIncome(month) {
     const cat = t.category || 'Other';
     actualByCat[cat] = (actualByCat[cat] || 0) + txAmountYen(t);
   });
-  (month.plannedIncome || []).forEach(p => {
+  (soFar ? monthPlannedSoFar(month) : monthPlanned(month)).forEach(p => {
     const cat = p.category || 'Other';
     plannedByCat[cat] = (plannedByCat[cat] || 0) + toYen(Number(p.amount) || 0, p.currency || 'JPY');
   });
@@ -6580,14 +6764,15 @@ function getMonthIncome(month) {
 }
 
 function getMonthBreakdown(month) {
+  const fixedList = monthFixed(month);
   const allTx=[...(month.transactions||[]).filter(countsInMonthly)];
-  (month.fixedExpenses||[]).forEach(fe=>allTx.push({type:'expense',category:fe.category,amountYen:toYen(fe.amount,fe.currency||'JPY')}));
+  fixedList.forEach(fe=>allTx.push({type:'expense',category:fe.category,amountYen:toYen(fe.amount,fe.currency||'JPY')}));
   const expenses=allTx.filter(t=>t.type==='expense');
   const income = getMonthIncome(month);
   const expense=expenses.reduce((s,t)=>s+(t.amountYen||toYen(t.amount,t.currency||'JPY')),0);
   const byCat={};
   expenses.forEach(t=>{ const y=t.amountYen||toYen(t.amount,t.currency||'JPY'); byCat[t.category]=(byCat[t.category]||0)+y; });
-  const fixed=(month.fixedExpenses||[]).reduce((s,f)=>s+toYen(f.amount,f.currency||'JPY'),0);
+  const fixed=fixedList.reduce((s,f)=>s+toYen(f.amount,f.currency||'JPY'),0);
   return {actualIncome:income.actual,plannedIncome:income.planned,totalIncome:income.total,expense,balance:income.total-expense,byCat,fixed,txCount:(month.transactions||[]).length};
 }
 
@@ -6617,12 +6802,8 @@ function analyzeBudgetAngel() {
   const topCats = Object.entries(current.byCat).sort((a,b)=>b[1]-a[1]);
 
   // ── Budget analysis with proper EUR/JPY conversion ──
-  const budgets = m.budgets || {};
-  const budgetCurs = m.budgetCurrencies || {};
   const budgetEntries = EXPENSE_CATS.map(cat => {
-    const rawBudget = Number(budgets[cat] || 0);
-    const cur = budgetCurs[cat] || 'JPY';
-    const budgetYen = toYen(rawBudget, cur);
+    const budgetYen = monthBudgetYen(m, cat);
     const spent = current.byCat[cat] || 0;
     return { cat, budget: budgetYen, spent, left: budgetYen - spent, pct: budgetYen > 0 ? (spent / budgetYen) * 100 : 0, hasBudget: budgetYen > 0 };
   });
@@ -6666,7 +6847,7 @@ function analyzeBudgetAngel() {
   const variableBudgetYen = budgetEntries
     .filter(b => CAT_KIND[b.cat] !== 'fixed')
     .reduce((s, b) => s + b.budget, 0);
-  const fixedBillsInFlexibleCats = (m.fixedExpenses || [])
+  const fixedBillsInFlexibleCats = monthFixed(m)
     .filter(fe => CAT_KIND[fe.category] !== 'fixed')
     .reduce((s, fe) => s + toYen(fe.amount, fe.currency || 'JPY'), 0);
   const flexibleBudgetYen = Math.max(0, variableBudgetYen - fixedBillsInFlexibleCats);
@@ -7154,7 +7335,7 @@ function buildAngelReply(prompt='') {
     if (focus === 'recurring') {
       const lines = ['🔁 **Recurring expense patterns**'];
       // Fixed expenses
-      const fixedList = (curMonth().fixedExpenses || []);
+      const fixedList = monthFixed(curMonth());
       if (fixedList.length) {
         lines.push(`Fixed monthly bills: ${fmt(a.current.fixed)} across ${fixedList.length} items.`);
         const topFixed = fixedList.map(f => ({ ...f, yen: toYen(f.amount, f.currency || 'JPY') })).sort((a,b) => b.yen - a.yen).slice(0, 3);
@@ -7609,16 +7790,19 @@ function renderExportMonthSelect() {
 
 function buildMonthWorkbook(monthIdx, year=currentYear) {
   const month=ensureYearExists(year).months[monthIdx];
+  const fixedList = monthFixed(month);      // includes bills repeated from earlier months
+  const plannedList = monthPlanned(month);
+  const budgetEntries = monthBudgetEntries(month);
   const wb=XLSX.utils.book_new();
   const allTx=[...(month.transactions || []).filter(countsInMonthly)];
-  month.fixedExpenses.forEach(fe=>allTx.push({type:'expense',category:fe.category,amountYen:toYen(fe.amount,fe.currency||'JPY')}));
+  fixedList.forEach(fe=>allTx.push({type:'expense',category:fe.category,amountYen:toYen(fe.amount,fe.currency||'JPY')}));
   const expenses=allTx.filter(t=>t.type==='expense');
   const incomes=(month.transactions || []).filter(t=>t.type==='income' && countsInMonthly(t));
   const auditOnlyTotal=(month.transactions || []).filter(t=>t.type==='expense' && isYearlyAuditOnly(t)).reduce((s,t)=>s+txAmountYen(t),0);
   const totalExp=expenses.reduce((s,t)=>s+txAmountYen(t),0);
   const totalInc=incomes.reduce((s,t)=>s+txAmountYen(t),0);
-  const fixed=month.fixedExpenses.reduce((s,f)=>s+toYen(f.amount,f.currency||'JPY'),0);
-  const planned=month.plannedIncome.reduce((s,p)=>s+toYen(p.amount,p.currency||'JPY'),0);
+  const fixed=fixedList.reduce((s,f)=>s+toYen(f.amount,f.currency||'JPY'),0);
+  const planned=plannedList.reduce((s,p)=>s+toYen(p.amount,p.currency||'JPY'),0);
 
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
     {Month: month.name, Year: year},
@@ -7632,19 +7816,20 @@ function buildMonthWorkbook(monthIdx, year=currentYear) {
 
   const budgetRows=EXPENSE_CATS.map(cat=>{
     const txSpent = month.transactions.filter(x=>x.type==='expense'&&x.category===cat&&countsInMonthly(x)).reduce((s,x)=>s+txAmountYen(x),0);
-    const fixedSpent = (month.fixedExpenses||[]).filter(x=>x.category===cat).reduce((s,x)=>s+toYen(x.amount,x.currency||'JPY'),0);
+    const fixedSpent = fixedList.filter(x=>x.category===cat).reduce((s,x)=>s+toYen(x.amount,x.currency||'JPY'),0);
     const spent = txSpent + fixedSpent;
-    const rawBudget = Number(month.budgets?.[cat] || 0);
-    const budgetCur = (month.budgetCurrencies && month.budgetCurrencies[cat]) || 'JPY';
+    const entry = budgetEntries[cat];
+    const rawBudget = entry ? entry.amount : 0;
+    const budgetCur = entry ? entry.currency : 'JPY';
     const budgetYen = toYen(rawBudget, budgetCur);
     return {Category:cat, 'Budget Amount': rawBudget, 'Budget Currency': budgetCur, 'Budget (JPY)': Math.round(budgetYen), 'Spent (JPY)': Math.round(spent), 'Remaining (JPY)': Math.round(budgetYen-spent)};
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(budgetRows), 'Budget');
 
-  const fixedRows=month.fixedExpenses.map(f=>({Name:f.name||'', Category:f.category||'', Amount:f.amount||0, Currency:f.currency||'JPY', 'Amount (JPY)': Math.round(toYen(f.amount,f.currency||'JPY'))}));
+  const fixedRows=fixedList.map(f=>({Name:f.name||'', Category:f.category||'', Amount:f.amount||0, Currency:f.currency||'JPY', 'Amount (JPY)': Math.round(toYen(f.amount,f.currency||'JPY'))}));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(fixedRows.length?fixedRows:[{Info:'No fixed expenses'}]), 'Fixed Expenses');
 
-  const incomeRows=month.plannedIncome.map(p=>({Source:p.name||'', Category:p.category||'', Amount:p.amount||0, Currency:p.currency||'JPY', 'Amount (JPY)': Math.round(toYen(p.amount,p.currency||'JPY'))}));
+  const incomeRows=plannedList.map(p=>({Source:p.name||'', Category:p.category||'', Amount:p.amount||0, Currency:p.currency||'JPY', 'Amount (JPY)': Math.round(toYen(p.amount,p.currency||'JPY'))}));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(incomeRows.length?incomeRows:[{Info:'No planned income'}]), 'Planned Income');
 
   const noteRows=((state.chat&&state.chat.messages)||[]).map(m=>({Author:m.author||'', Message:m.message||'', CreatedAt:m.createdAt||''}));
@@ -7693,7 +7878,7 @@ function renderCategoryChips() {
   const m = curMonth();
   const present = new Set();
   (m.transactions || []).forEach(t => { if (t.category) present.add(t.category); });
-  (m.fixedExpenses || []).forEach(f => { if (f.category) present.add(f.category); });
+  monthFixed(m).forEach(f => { if (f.category) present.add(f.category); });
   // Drop any selections that no longer exist in this month.
   [...selectedCats].forEach(c => { if (!present.has(c)) selectedCats.delete(c); });
   const list = [...present].sort();
@@ -7796,15 +7981,16 @@ document.addEventListener('focusout', () => {
 // ════════════════════════════════════════════════
 function getMonthStats() {
   const m=curMonth();
+  const fixedList = monthFixed(m); // includes bills that repeat from earlier months
   const allTx=[...(m.transactions || []).filter(countsInMonthly)];
-  m.fixedExpenses.forEach(fe=>allTx.push({type:'expense',category:fe.category,amountYen:toYen(fe.amount,fe.currency||'JPY')}));
+  fixedList.forEach(fe=>allTx.push({type:'expense',category:fe.category,amountYen:toYen(fe.amount,fe.currency||'JPY')}));
   const expenses=allTx.filter(t=>t.type==='expense');
   const income = getMonthIncome(m);
   const actualIncome = income.actual;
   const planned = income.planned;
   const totalInc = income.total; // counted once per category (no double counting)
   const totalExp=expenses.reduce((s,t)=>s+(t.amountYen||toYen(t.amount,t.currency||'JPY')),0);
-  const fixed=m.fixedExpenses.reduce((s,f)=>s+toYen(f.amount,f.currency||'JPY'),0);
+  const fixed=fixedList.reduce((s,f)=>s+toYen(f.amount,f.currency||'JPY'),0);
   const byCat={};
   expenses.forEach(t=>{ const y=t.amountYen||toYen(t.amount,t.currency||'JPY'); byCat[t.category]=(byCat[t.category]||0)+y; });
   return {totalExp,totalInc,actualIncome,planned,fixed,balance:totalInc-totalExp,byCat};
@@ -7905,11 +8091,7 @@ function renderDashboard() {
   const m = curMonth();
 
   // Sum of planned category budgets (convert per-category currency to yen)
-  const totalBudget = EXPENSE_CATS.reduce((sum, cat) => {
-    const amt = Number(m.budgets?.[cat] || 0);
-    const cur = (m.budgetCurrencies && m.budgetCurrencies[cat]) || 'JPY';
-    return sum + toYen(amt, cur);
-  }, 0);
+  const totalBudget = monthTotalBudgetYen(m);
 
   // Income card → actual income (transactions + planned income)
   document.getElementById('incomeTotal').textContent = maskedAmount(s.totalInc);
@@ -8062,14 +8244,12 @@ function renderBudgetProgress(byCat) {
   if(!el) return; // Element removed from dashboard
   if(!canViewPrivateData()){ el.innerHTML='<div class="empty-state"><div class="e-icon">🔒</div>Login to view budgets</div>'; return; }
   const m = curMonth();
-  const budgets = m.budgets || {};
-  const budgetCurs = m.budgetCurrencies || {};
-  const cats=[...new Set([...Object.keys(budgets),...Object.keys(byCat)])].filter(c=>Number(budgets[c]||0)>0||Number(byCat[c]||0)>0);
+  const entries = monthBudgetEntries(m);
+  const budgetYenOf = c => entries[c] ? toYen(entries[c].amount, entries[c].currency) : 0;
+  const cats=[...new Set([...Object.keys(entries),...Object.keys(byCat)])].filter(c=>budgetYenOf(c)>0||Number(byCat[c]||0)>0);
   if(!cats.length){ el.innerHTML='<div class="empty-state"><div class="e-icon">📋</div>Set budgets in Budget tab</div>'; return; }
   el.innerHTML=cats.map(cat=>{
-    const rawBudget=Number(budgets[cat]||0);
-    const curCode=budgetCurs[cat]||'JPY';
-    const budget=toYen(rawBudget, curCode);
+    const budget=budgetYenOf(cat);
     const spent=Number(byCat[cat]||0);
     const pct=budget>0?Math.min((spent/budget)*100,100):(spent>0?100:0);
     const fill=pct<50?'fill-ok':pct<80?'fill-warn':'fill-over';
@@ -8158,12 +8338,9 @@ function renderEnvelopes(byCat) {
   const cats=EXPENSE_CATS.slice(0,6);
   if(!canViewPrivateData()){ grid.innerHTML='<div class="empty-state"><div class="e-icon">🔒</div>Login to view envelopes</div>'; return; }
   const m = curMonth();
-  const budgetCurs = m.budgetCurrencies || {};
   grid.innerHTML=cats.map(cat=>{
     const spent=Number(byCat[cat]||0);
-    const rawBudget=Number((m.budgets||{})[cat]||0);
-    const curCode=budgetCurs[cat]||'JPY';
-    const budget=toYen(rawBudget, curCode);
+    const budget=monthBudgetYen(m, cat);
     const pct=budget>0?Math.min((spent/budget)*100,100):0;
     const fillColor=pct<50?'#27ae60':pct<80?'#e67e22':'#c0392b';
     return `<div class="envelope-card" style="background:${CAT_COLORS[cat]||'#f5f5f5'}">
@@ -8276,7 +8453,7 @@ function renderTransactionTable() {
   // Each gets a synthetic id prefix "fixed-" so we can detect and style them differently.
   // They are NOT stored as transactions — this is just for display.
   const firstOfMonth = `${currentYear}-${String(currentMonthIdx + 1).padStart(2, '0')}-01`;
-  const virtualFixed = (m.fixedExpenses || []).map(fe => ({
+  const virtualFixed = monthFixed(m).map(fe => ({
     id: 'fixed-' + fe.id,
     type: 'expense',
     date: firstOfMonth,
