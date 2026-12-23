@@ -3325,7 +3325,22 @@ tr:hover td {
 .ev-assign-rows { display:grid; gap:5px; margin-top:12px; padding-top:10px; border-top:1px solid var(--border); font-size:0.86rem; color:var(--text-muted); }
 .ev-assign-rows > div { display:flex; justify-content:space-between; gap:10px; }
 .ev-assign-rows > div > span:last-child { font-variant-numeric:tabular-nums; color:var(--text); font-weight:500; }
+.ev-assign-later { color:var(--text-soft); font-style:italic; }
+.ev-assign-later > span:last-child { color:var(--text-soft) !important; font-weight:400 !important; }
+.ev-income-sub { font-size:0.74rem; font-weight:500; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-soft); margin-bottom:8px; }
 .ev-assign-hint { margin-top:10px; font-size:0.84rem; color:var(--text-muted); }
+
+/* ── Budget: money in ── */
+.ev-income-list { display:grid; gap:8px; }
+.ev-income-row { --env:#d9efe3; display:flex; align-items:center; gap:10px; width:100%; padding:10px 12px; border-radius:12px; cursor:pointer; text-align:left;
+  background:color-mix(in srgb, var(--env) 45%, var(--surface)); border:1px solid color-mix(in srgb, var(--env) 80%, var(--border)); color:var(--text); font-family:'Manrope',system-ui,sans-serif; }
+.ev-income-row:hover { border-color:var(--accent); }
+.ev-income-row .ev-bubble { margin-right:0; }
+.ev-income-text { flex:1; min-width:0; display:flex; flex-direction:column; }
+.ev-income-name { font-size:0.9rem; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ev-income-meta { font-size:0.74rem; color:var(--text-muted); }
+.ev-income-amt { font-size:0.95rem; font-weight:500; color:var(--ink-good); white-space:nowrap; font-variant-numeric:tabular-nums; }
+html[data-theme="dark"] .ev-income-row { background:color-mix(in srgb, var(--env) 12%, var(--surface)); border-color:var(--border); }
 
 /* ── Budget: one soft colored row per envelope ── */
 .ev-brow { --env:#fcf4dd; display:grid; grid-template-columns:1fr auto; gap:6px 12px; padding:12px 14px; margin-bottom:10px; align-items:center; border-radius:14px;
@@ -3364,6 +3379,7 @@ tr:hover td {
 .ev-modal { max-width:520px; text-align:left; }
 .ev-modal-title { text-align:left !important; margin-bottom:12px !important; }
 .ev-modal-sub { font-size:0.85rem; color:var(--text-soft); margin:-4px 0 14px; line-height:1.45; }
+.ev-seg[hidden] { display:none !important; }
 .ev-seg { display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--surface2); padding:4px; border-radius:12px; margin-bottom:14px; }
 .ev-seg-btn { border:none; background:none; border-radius:9px; padding:10px; font:500 0.88rem 'Manrope',system-ui,sans-serif; color:var(--text-soft); cursor:pointer; min-height:42px; }
 .ev-seg-btn.active { background:var(--surface); color:var(--text); box-shadow:var(--shadow-sm, 0 1px 3px rgba(0,0,0,.08)); }
@@ -3419,6 +3435,27 @@ html[data-theme="dark"] .ev-bubble { box-shadow:none; }
 @media (min-width: 701px) {
   #homeContent, #budgetContent { max-width: 860px; margin: 0 auto; }
 }
+
+/* ── Budget page for months before the envelopes: the old plan, read only ── */
+.lg-sum { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; }
+.lg-sum > div { padding:12px; border-radius:12px; background:var(--surface2); }
+.lg-sum span { display:block; font-size:0.74rem; color:var(--text-muted); }
+.lg-sum strong { display:block; font-family:'Fraunces',Georgia,serif; font-weight:400; font-size:1.25rem; margin-top:2px; font-variant-numeric:tabular-nums; }
+.lg-row { --env:#eee; display:grid; grid-template-columns:1fr auto; gap:6px 12px; align-items:center; padding:11px 14px; margin-bottom:8px; border-radius:12px;
+  background:color-mix(in srgb, var(--env) 50%, var(--surface)); border:1px solid color-mix(in srgb, var(--env) 85%, var(--border)); }
+.lg-name { display:flex; align-items:center; font-weight:500; font-size:0.92rem; }
+.lg-nums { text-align:right; font-size:0.82rem; color:var(--text-muted); font-variant-numeric:tabular-nums; }
+.lg-nums strong { display:block; font-size:0.95rem; font-weight:500; color:var(--text); }
+.lg-nums strong.is-over { color:var(--ink-bad); }
+.lg-meta { grid-column:1 / -1; display:flex; justify-content:space-between; gap:10px; font-size:0.74rem; color:var(--text-muted); }
+.lg-meter { grid-column:1 / -1; height:6px; border-radius:999px; background:color-mix(in srgb, var(--text) 8%, transparent); overflow:hidden; }
+.lg-meter > span { display:block; height:100%; border-radius:999px; background:var(--lvl, var(--lvl-good)); }
+.lg-list-line { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:0.88rem; }
+.lg-list-line:last-child { border-bottom:none; }
+.lg-list-line span small { display:block; font-size:0.72rem; color:var(--text-soft); }
+.lg-list-line strong { font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
+html[data-theme="dark"] .lg-row { background:color-mix(in srgb, var(--env) 12%, var(--surface)); border-color:var(--border); }
+@media (max-width:700px) { .lg-sum { grid-template-columns:repeat(2, minmax(0,1fr)); } }
 
 
 /* finer text */
@@ -3572,7 +3609,7 @@ b, strong { font-weight: 600; }
   </div>
 </div>
 
-<button id="fabAddTx" class="fab-add" type="button" aria-label="Add entry"><span aria-hidden="true">+</span></button>
+<button id="fabAddTx" class="fab-add" type="button" aria-label="Add spending"><span aria-hidden="true">+</span></button>
 
 <!-- ══════════ ADD / EDIT ENTRY ══════════ -->
 <div id="addTxModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="addTxTitle">
@@ -4022,6 +4059,7 @@ function createYearData() {
 function defaultState() {
   return {
     schema: 2,
+    eurRate: 0,             // yen per euro, kept from the old app: used to add old yen entries into euro totals
     years: { [String(currentYear)]: createYearData() },
     chat: { messages: [], clearedAt: null },
     deleted: {},            // id -> ms timestamp of every deleted entry (so a delete is never undone by a merge)
@@ -4031,6 +4069,7 @@ function defaultState() {
     envelopes: [],          // { id, name, emoji, kind: 'spend'|'save', order, target, hidden }
     fixedGroups: [],        // { id, name, emoji, order, hidden }
     fixedCosts: [],         // { id, name, groupId, order, versions: [{ from, amount, interval }], endAfter, overrides: { ym: amount } }
+    incomePlans: [],        // planned income that repeats every month: { id, name, category, versions: [{ from, amount }], endAfter }
     envBudgets: {},         // { ym: { envelopeId: { amount, at } } }  money put into each envelope that month
     moves: [],              // { id, month, from, to, amount, note, author }  from/to = envelope id or 'pool'
   };
@@ -4119,6 +4158,11 @@ function normalizeFixedCost(fc) {
   };
 }
 
+function normalizeIncomePlan(p) {
+  const n = normalizeFixedCost({ ...p, versions: (p.versions || []).map(v => ({ ...v, interval: 'monthly' })) });
+  return { ...n, name: String(p.name || 'Income').slice(0, 80), category: p.category || 'Work' };
+}
+
 function normalizeState(rawState) {
   const base = rawState && typeof rawState === 'object' ? rawState : {};
   const rawChat = base.chat && typeof base.chat === 'object' ? base.chat : {};
@@ -4133,6 +4177,7 @@ function normalizeState(rawState) {
   });
   normalized.startMonth = isYM(base.startMonth) ? base.startMonth : '';
   normalized.startRule = Number(base.startRule) || 0;
+  normalized.eurRate = Number(base.eurRate) > 0 ? Number(base.eurRate) : 0;
   normalized.migrated = Number(base.migrated) || 0;
   normalized.envelopes = normalizeEntityList(base.envelopes, 'env', 'top', 0).map(normalizeEnvelope);
   normalized.fixedGroups = normalizeEntityList(base.fixedGroups, 'fg', 'top', 0).map(g => ({
@@ -4140,6 +4185,7 @@ function normalizeState(rawState) {
     order: Number.isFinite(Number(g.order)) ? Number(g.order) : 0, hidden: !!g.hidden,
   }));
   normalized.fixedCosts = normalizeEntityList(base.fixedCosts, 'fc', 'top', 0).map(normalizeFixedCost);
+  normalized.incomePlans = normalizeEntityList(base.incomePlans, 'ip', 'top', 0).map(normalizeIncomePlan);
   normalized.moves = normalizeEntityList(base.moves, 'mv', 'top', 0)
     .filter(m => isYM(m.month) && m.from && m.to)
     .map(m => ({ ...m, amount: cleanMoney(m.amount) }));
@@ -4209,6 +4255,11 @@ function ensureV2(S) {
     if (S.startMonth <= '2026-12') moveStartMonth(S, '2027-01');
     S.startRule = START_RULE;
   }
+  // Budgets the app copied by itself in the first test version (marked with time 0) are removed.
+  Object.keys(S.envBudgets || {}).forEach(ym => {
+    Object.keys(S.envBudgets[ym]).forEach(id => { if (!(S.envBudgets[ym][id].at > 0)) delete S.envBudgets[ym][id]; });
+    if (!Object.keys(S.envBudgets[ym]).length) delete S.envBudgets[ym];
+  });
   if (!S.envelopes.length) {
     S.envelopes = DEFAULT_ENVELOPES.map((e, i) => normalizeEnvelope({ ...e, order: i, createdAt: BASE_STAMP }));
   }
@@ -4278,6 +4329,7 @@ function mergeStates(a, b) {
   out.startMonth = [A, B].filter(x => rule(x) === topRule).map(x => x.startMonth).filter(Boolean).sort()[0]
     || [A.startMonth, B.startMonth].filter(Boolean).sort()[0] || '';
   out.migrated = Math.max(A.migrated || 0, B.migrated || 0);
+  out.eurRate = B.eurRate || A.eurRate || 0;
 
   [A.deleted, B.deleted].forEach(src => {
     Object.entries(src || {}).forEach(([id, ts]) => {
@@ -4338,6 +4390,7 @@ function mergeStates(a, b) {
   out.envelopes = mergeEntityArrays(A.envelopes, B.envelopes, out.deleted);
   out.fixedGroups = mergeEntityArrays(A.fixedGroups, B.fixedGroups, out.deleted);
   out.fixedCosts = mergeEntityArrays(A.fixedCosts, B.fixedCosts, out.deleted);
+  out.incomePlans = mergeEntityArrays(A.incomePlans, B.incomePlans, out.deleted);
   out.moves = mergeEntityArrays(A.moves, B.moves, out.deleted);
 
   // Envelope budgets: per month + envelope, newest change wins
@@ -4385,7 +4438,7 @@ function keepOnlyRecentLocalChanges(localState, sinceMs) {
     });
   });
   Object.entries(L.deleted || {}).forEach(([id, ts]) => { if (ts > sinceMs) out.deleted[id] = ts; });
-  ['envelopes', 'fixedGroups', 'fixedCosts', 'moves'].forEach(kind => {
+  ['envelopes', 'fixedGroups', 'fixedCosts', 'incomePlans', 'moves'].forEach(kind => {
     out[kind] = (L[kind] || []).filter(item => entityStamp(item) > sinceMs);
   });
   Object.entries(L.envBudgets || {}).forEach(([ym, byEnv]) => {
@@ -4436,9 +4489,9 @@ function legacyOwnFixedList(S, ym) {
   return [];
 }
 
-function legacyBudgetFor(S, ym, cat) {
+function legacyBudgetFor(S, ym, cat, walkBack = true) {
   let cur = ym;
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < (walkBack ? 36 : 1); i++) {
     const m = peekMonth(cur, S);
     if (m && Object.prototype.hasOwnProperty.call(m.budgets || {}, cat)) {
       return { amount: Number(m.budgets[cat]) || 0, currency: (m.budgetCurrencies || {})[cat] || 'JPY' };
@@ -4472,12 +4525,17 @@ function migrateFromLegacy(S) {
       createdAt: BASE_STAMP,
     }));
   });
-  Object.entries(LEGACY_CAT_TO_ENV).forEach(([cat, envId]) => {
-    const old = legacyBudgetFor(S, start, cat);
-    if (!old || old.currency !== 'EUR' || !(old.amount > 0)) return;
-    S.envBudgets[start] = S.envBudgets[start] || {};
-    if (!S.envBudgets[start][envId]) S.envBudgets[start][envId] = { amount: cleanMoney(old.amount), at: 0 };
+  // Planned income repeats like before (from the old app's list)
+  const haveIp = new Set(S.incomePlans.map(x => x.id));
+  let pl = [];
+  { let cur = start; for (let i = 0; i < 36; i++) { const m = peekMonth(cur, S); if (m && ((m.plannedIncome || []).length || m.incomeCarried)) { pl = m.plannedIncome || []; break; } cur = ymPrev(cur); } }
+  pl.forEach((pi, i) => {
+    if ((pi.currency || 'JPY') !== 'EUR') return;
+    const id = 'ip-' + String(pi.sid || pi.id).split('@')[0];
+    if (haveIp.has(id) || (S.deleted && S.deleted[id])) return;
+    S.incomePlans.push(normalizeIncomePlan({ id, name: pi.name || 'Income', category: pi.category || 'Work', order: i, versions: [{ from: start, amount: Number(pi.amount) || 0 }], createdAt: BASE_STAMP }));
   });
+  // Budgets are NOT copied: a month you haven't planned stays empty.
   S.migrated = Date.now();
   return true;
 }
@@ -4524,7 +4582,10 @@ function toast(msg, kind=false, ms) {
 // ════════════════════════════════════════════════
 // Old entries without a currency were made in Japan (yen).
 function isEuroTx(t) { return !!t && t.currency === 'EUR'; }
-function txEuro(t) { return isEuroTx(t) ? (Number(t.amount) || 0) : 0; }
+// Euro value of any entry: old yen entries are converted with the rate the old app saved.
+function yenRate() { return state.eurRate > 0 ? state.eurRate : 160; }
+function toEuro(amount, currency) { return currency === 'EUR' ? (Number(amount) || 0) : Math.round(((Number(amount) || 0) / yenRate()) * 100) / 100; }
+function txEuro(t) { return t ? toEuro(t.amount, isEuroTx(t) ? 'EUR' : 'JPY') : 0; }
 // The old "big expense" (yearly audit) entries are now normal expenses with a note.
 function isBigPurchase(t) { return !!(t && (t.auditOnly === true || t.scope === 'yearly_audit')); }
 
@@ -4635,12 +4696,24 @@ function fixedActiveIn(fc, ym) {
   if (fc.endAfter && ym > fc.endAfter) return false;
   return !!fixedVersionFor(fc, ym);
 }
-function fixedListFor(ym) {
-  if (!state.startMonth || ym < state.startMonth) return [];
+// Fixed costs only count once their month has started. (`all` = also show the bills of a
+// month that hasn't started, for planning.)
+function fixedCountsIn(ym) { return ym <= thisYMKey(); }
+function fixedListFor(ym, all = false) {
+  if (!state.startMonth || ym < state.startMonth || (!all && !fixedCountsIn(ym))) return [];
   return (state.fixedCosts || [])
     .filter(fc => fixedActiveIn(fc, ym))
     .map(fc => ({ fc, ver: fixedVersionFor(fc, ym), amount: fixedAmountFor(fc, ym), corrected: !!(fc.overrides && Object.prototype.hasOwnProperty.call(fc.overrides, ym)) }))
     .sort((a, b) => (a.fc.order - b.fc.order) || a.fc.name.localeCompare(b.fc.name));
+}
+
+// Planned income for a month (repeats every month, a change applies from that month on).
+function incomePlanListFor(ym) {
+  if (!state.startMonth || ym < state.startMonth) return [];
+  return (state.incomePlans || [])
+    .filter(p => fixedActiveIn(p, ym))
+    .map(p => ({ p, amount: fixedAmountFor(p, ym) }))
+    .sort((a, b) => (a.p.order - b.p.order) || a.p.name.localeCompare(b.p.name));
 }
 
 // ════════════════════════════════════════════════
@@ -4662,16 +4735,15 @@ function monthTransactions(ym) {
 
 function computeMonth(ym, prev) {
   const res = {
-    ym, moneyIn: 0, fixedTotal: 0, budgets: {}, budgetTotal: 0, spent: {}, unsortedSpent: 0, unsortedCount: 0,
+    ym, moneyIn: 0, received: {}, planned: {}, receivedTotal: 0, plannedTotal: 0, fixedTotal: 0, budgets: {}, budgetTotal: 0, spent: {}, unsortedSpent: 0, unsortedCount: 0,
     movesIn: {}, movesOut: {}, poolIn: 0, poolOut: 0, envStart: {}, envEnd: {}, poolStart: prev ? prev.poolEnd : 0, poolEnd: 0,
   };
   const envIds = new Set((state.envelopes || []).map(e => e.id));
   envIds.forEach(id => { res.envStart[id] = prev ? (prev.envEnd[id] || 0) : 0; res.budgets[id] = 0; res.spent[id] = 0; res.movesIn[id] = 0; res.movesOut[id] = 0; });
 
   monthTransactions(ym).forEach(t => {
-    if (!isEuroTx(t)) return;
     const amt = txEuro(t);
-    if (t.type === 'income') { res.moneyIn += amt; return; }
+    if (t.type === 'income') { const c = t.category || 'Other'; res.received[c] = (res.received[c] || 0) + amt; return; }
     if (t.type !== 'expense') return;
     const env = txEnvId(t);
     if (env && envIds.has(env)) res.spent[env] += amt;
@@ -4686,6 +4758,11 @@ function computeMonth(ym, prev) {
   });
 
   fixedListFor(ym).forEach(item => { res.fixedTotal += item.amount; });
+  // Money in, like before: per kind of income, what was planned — or what came in, if that is more
+  incomePlanListFor(ym).forEach(i => { const c = i.p.category || 'Other'; res.planned[c] = (res.planned[c] || 0) + i.amount; });
+  new Set([...Object.keys(res.planned), ...Object.keys(res.received)]).forEach(c => { res.moneyIn += Math.max(res.planned[c] || 0, res.received[c] || 0); });
+  res.receivedTotal = Object.values(res.received).reduce((a, b) => a + b, 0);
+  res.plannedTotal = Object.values(res.planned).reduce((a, b) => a + b, 0);
   res.fixedTotal = Math.round(res.fixedTotal * 100) / 100;
   res.moneyIn = Math.round(res.moneyIn * 100) / 100;
   res.budgetTotal = Math.round(res.budgetTotal * 100) / 100;
@@ -4729,7 +4806,7 @@ function ledgerFor(ym) {
 function averageSpent(envId, ym) {
   let cur = ymPrev(ym), total = 0, n = 0;
   for (let i = 0; i < 12; i++) {
-    const list = monthTransactions(cur).filter(isEuroTx);
+    const list = monthTransactions(cur);
     if (list.length) {
       n++;
       list.forEach(t => { if (t.type === 'expense' && txEnvId(t) === envId) total += txEuro(t); });
@@ -4749,7 +4826,7 @@ function lastMonthHint(envId, ym) {
   const prev = ymPrev(ym);
   if (state.startMonth && prev >= state.startMonth) return { amount: budgetOf(envId, prev), label: 'last month' };
   let spent = 0;
-  monthTransactions(prev).forEach(t => { if (isEuroTx(t) && t.type === 'expense' && txEnvId(t) === envId) spent += txEuro(t); });
+  monthTransactions(prev).forEach(t => { if (t.type === 'expense' && txEnvId(t) === envId) spent += txEuro(t); });
   return { amount: Math.round(spent * 100) / 100, label: 'spent last month' };
 }
 
@@ -5665,7 +5742,14 @@ function renderMonthBars() {
 function activePageName() { const p = document.querySelector('.page.active'); return p ? p.id.replace('page-','') : 'dashboard'; }
 function setMonth(i) { currentMonthIdx=i; renderMonthBars(); renderPage(activePageName()); }
 // Switching the year only changes the view — it is not a data change, so nothing is uploaded.
-function setYear(y) { currentYear=parseInt(y,10); ensureYearExists(currentYear); renderMonthBars(); renderPage(activePageName()); }
+function setYear(y) {
+  currentYear = parseInt(y, 10);
+  // Pick a sensible month: this month in this year, January in a later year, December in an earlier year
+  const now = new Date();
+  if (currentYear === now.getFullYear()) currentMonthIdx = now.getMonth();
+  else currentMonthIdx = currentYear > now.getFullYear() ? 0 : 11;
+  ensureYearExists(currentYear); renderMonthBars(); renderPage(activePageName());
+}
 
 function daysLeftText(ym) {
   const now = thisYMKey();
@@ -5688,7 +5772,7 @@ function notStartedHtml(ym, where) {
 }
 
 function amountClass(v) { return v < -0.004 ? 'ev-neg' : ''; }
-function leftText(v) { return v < -0.004 ? `${fmt(-v)} over` : fmt(v); }
+function leftText(v) { return fmt(v); }   // over budget shows with a minus, e.g. −€15,00
 
 // Details shown when you tap an envelope on Home
 function envDetailHtml(envId, ym, l) {
@@ -5698,7 +5782,7 @@ function envDetailHtml(envId, ym, l) {
   if (l.movesIn[envId]) lines.push(['Moved in', l.movesIn[envId]]);
   if (l.movesOut[envId]) lines.push(['Moved out', -l.movesOut[envId]]);
   lines.push(['Spent', -(l.spent[envId] || 0)]);
-  const txs = monthTransactions(ym).filter(t => isEuroTx(t) && t.type === 'expense' && txEnvId(t) === envId)
+  const txs = monthTransactions(ym).filter(t => t.type === 'expense' && txEnvId(t) === envId)
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const moves = (state.moves || []).filter(m => m.month === ym && (m.from === envId || m.to === envId));
   const name = id => id === 'pool' ? 'Still to assign' : (envById(id) ? envById(id).name : 'envelope');
@@ -5723,10 +5807,13 @@ function shortDate(d) {
 // ════════════════════════════════════════════════
 function assignCardHtml(ym, l) {
   const pool = l.poolEnd;
+  const month = MONTHS[parseYM(ym).monthIdx];
+  const started = fixedCountsIn(ym);
+  const plannedFixed = fixedListFor(ym, true).reduce((s, i) => s + i.amount, 0);
   const rows = [];
   if (ym > state.startMonth) rows.push(['Left from last month', l.poolStart]);
   rows.push(['Money in this month', l.moneyIn]);
-  rows.push(['Fixed costs', -l.fixedTotal]);
+  if (started) rows.push(['Fixed costs', -l.fixedTotal]);
   rows.push(['Put in envelopes', -l.budgetTotal]);
   const netMoves = l.poolIn - l.poolOut;
   if (Math.abs(netMoves) > 0.004) rows.push(['Moved to / from envelopes', netMoves]);
@@ -5734,7 +5821,7 @@ function assignCardHtml(ym, l) {
   let hint = '';
   if (pool < -0.004) {
     hint = l.moneyIn <= 0
-      ? 'No money in is logged for this month yet. Add what came in, or what you took from savings.'
+      ? 'No money in for this month yet. Set your planned income below, or add what came in.'
       : `You planned ${fmt(-pool)} more than you have. Lower some envelopes, or add more money in.`;
   } else if (pool > 0.004) {
     hint = 'Give this money a job: put it into an envelope or into savings.';
@@ -5747,11 +5834,97 @@ function assignCardHtml(ym, l) {
         <div class="ev-hero-label">Still to assign</div>
         <div class="ev-assign-num ${pool < -0.004 ? 'ev-neg' : (pool > 0.004 ? 'ev-pos' : '')}" data-num="pool">${fmt(pool)}</div>
       </div>
-      <button class="btn btn-ghost btn-sm" onclick="openAddTxModal(false, { type: 'income' })">+ Money in</button>
     </div>
-    <div class="ev-assign-rows">${rows.map(([k, v]) => `<div><span>${escH(k)}</span><span class="${amountClass(v)}">${fmt(v)}</span></div>`).join('')}</div>
+    <div class="ev-assign-rows">${rows.map(([k, v]) => `<div><span>${escH(k)}</span><span class="${amountClass(v)}">${fmt(v)}</span></div>`).join('')}
+      ${!started && plannedFixed > 0 ? `<div class="ev-assign-later"><span>Fixed costs — taken off on 1 ${escH(month)}</span><span>${fmt(-plannedFixed)}</span></div>` : ''}</div>
     <div class="ev-assign-hint ${pool < -0.004 ? 'ev-neg' : ''}">${escH(hint)}</div>
   </div>`;
+}
+
+// Income, like before: planned income that repeats every month, plus what really came in.
+function incomeCardHtml(ym) {
+  const month = MONTHS[parseYM(ym).monthIdx];
+  const l = ledgerFor(ym);
+  const plans = incomePlanListFor(ym);
+  const received = monthTransactions(ym).filter(t => t.type === 'income').sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const planHtml = l ? `
+    <div class="ev-income-sub">Planned every month</div>
+    ${plans.length ? `<div class="ev-income-list">${plans.map(i => `<button type="button" class="ev-income-row" onclick="openIncomePlanForm(${jsArg(i.p.id)})" style="--env:${CAT_COLORS[i.p.category] || '#d9efe3'}">
+        <span class="ev-bubble" aria-hidden="true">${escH(INCOME_ICONS[i.p.category] || '💰')}</span>
+        <span class="ev-income-text"><span class="ev-income-name">${escH(i.p.name)} <span class="ev-edit-ico" aria-hidden="true">✏️</span></span><span class="ev-income-meta">${escH(i.p.category)} · every month</span></span>
+        <span class="ev-income-amt">${fmt(i.amount)}</span></button>`).join('')}</div>`
+      : '<div class="ev-set-note" style="margin:0 0 6px">No planned income yet. Add salary, child benefit, or what you take from savings each month.</div>'}
+    <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="openIncomePlanForm('')">+ Add income source</button>` : '';
+  const recHtml = `
+    <div class="ev-income-sub" style="margin-top:14px">Came in this month</div>
+    ${received.length ? `<div class="ev-income-list">${received.map(t => `<button type="button" class="ev-income-row" onclick="editTransaction(${jsArg(t.id)})" style="--env:${CAT_COLORS[t.category] || '#d9efe3'}">
+        <span class="ev-bubble" aria-hidden="true">${escH(INCOME_ICONS[t.category] || '💰')}</span>
+        <span class="ev-income-text"><span class="ev-income-name">${escH(t.note || t.category || 'Money in')}</span><span class="ev-income-meta">${escH(t.category || '')} · ${escH(shortDate(t.date))}${t.author ? ' · ' + escH(t.author) : ''}</span></span>
+        <span class="ev-income-amt">+${fmtTx(t)}</span></button>`).join('')}</div>`
+      : '<div class="ev-set-note" style="margin:0">Nothing came in yet. Log it on the Money page (+ → Money in), or here.</div>'}
+    <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="openAddTxModal(false, { type: 'income' })">+ Money in</button>`;
+  const counted = l ? `<div class="ev-set-note" style="margin:12px 0 0">Counted for ${escH(month)}: <strong>${fmt(l.moneyIn)}</strong> — for each kind of income, what you planned, or what came in if that is more.</div>` : '';
+  return `<div class="card ev-income">
+    <div class="section-head"><div class="card-title">💰 Income <span class="ev-card-sub">${escH(month)}</span></div></div>
+    ${planHtml}${recHtml}${counted}
+  </div>`;
+}
+
+function openIncomePlanForm(id) {
+  if (!canViewPrivateData()) { toast('Sign in first', true); return; }
+  const ym = viewYM() < state.startMonth ? state.startMonth : viewYM();
+  const p = id ? (state.incomePlans || []).find(x => x.id === id) : null;
+  const ver = p ? (fixedVersionFor(p, ym) || p.versions[p.versions.length - 1]) : null;
+  const month = MONTHS[parseYM(ym).monthIdx];
+  openFormModal({
+    title: p ? `Change “${p.name}”` : 'New income source',
+    sub: p ? `A new amount applies from ${month} on. Earlier months keep what they had.` : `It is planned every month from ${month} on.`,
+    fields: [
+      { id: 'name', label: 'Name', value: p ? p.name : '', placeholder: 'e.g. Salary, Kindergeld', maxlength: 80 },
+      { id: 'category', label: 'Kind', type: 'select', value: p ? p.category : 'Work', options: INCOME_CATS.map(c => ({ value: c, label: `${INCOME_ICONS[c] || '💰'} ${c}` })), full: false },
+      { id: 'amount', label: 'Amount per month (€)', type: 'number', value: ver ? ver.amount : '', placeholder: '0,00', full: false },
+    ],
+    saveLabel: p ? 'Save' : 'Add',
+    onSave: v => {
+      const name = v.name.trim();
+      const amount = cleanMoney(parseFloat(v.amount || 0) || 0);
+      if (!name || !(amount > 0)) return 'Please fill in a name and an amount';
+      const fresh = p ? (state.incomePlans || []).find(x => x.id === p.id) : null;
+      if (p && !fresh) return 'This was removed on the other phone';
+      if (!fresh) {
+        state.incomePlans.push(normalizeIncomePlan({ id: 'ip-' + uid(), name, category: v.category, order: (state.incomePlans || []).length, versions: [{ from: ym, amount }], createdAt: nowIso() }));
+      } else {
+        fresh.name = name; fresh.category = v.category;
+        const cur = fixedVersionFor(fresh, ym);
+        if (!cur || cur.amount !== amount) fresh.versions = fresh.versions.filter(x => x.from < ym).concat([{ from: ym, amount, interval: 'monthly' }]);
+        if (fresh.endAfter && fresh.endAfter < ym) fresh.endAfter = '';
+        fresh.updatedAt = nowIso();
+      }
+      scheduleSave(); renderAll();
+      toast(p ? 'Income saved ✓' : `“${name}” added ✓`);
+      return '';
+    },
+    deleteLabel: 'Stop this income',
+    onDelete: p ? () => { const cur = (state.incomePlans || []).find(x => x.id === p.id); return cur ? stopPlan(cur, ym, 'incomePlans') : true; } : null,
+  });
+}
+
+// Stop a repeating item (bill or income) from a month on; earlier months keep it.
+function stopPlan(item, from, listName) {
+  const first = item.versions.length ? item.versions[0].from : from;
+  const month = MONTHS[parseYM(from).monthIdx];
+  if (from <= first) {
+    if (!confirm(`Remove “${item.name}” completely?\n\nIt was never counted before ${month}.`)) return false;
+    state[listName] = state[listName].filter(x => x.id !== item.id);
+    recordDeletion(item.id);
+  } else {
+    if (!confirm(`Stop “${item.name}” from ${month} on?\n\nEarlier months keep it.`)) return false;
+    item.endAfter = ymPrev(from);
+    item.updatedAt = nowIso();
+  }
+  scheduleSave(); renderAll();
+  toast(`“${item.name}” stopped from ${month}`);
+  return true;
 }
 
 function budgetRowHtml(e, ym, l) {
@@ -5790,7 +5963,7 @@ function budgetRowHtml(e, ym, l) {
 }
 
 function fixedManageHtml(ym) {
-  const items = fixedListFor(ym);
+  const items = fixedListFor(ym, true);
   const total = items.reduce((s, i) => s + i.amount, 0);
   const groups = sortedGroups();
   const line = i => {
@@ -5823,6 +5996,7 @@ function fixedManageHtml(ym) {
       </div>
     </div>
     <div class="ev-set-note" style="margin-bottom:10px">These are counted every month by themselves. Tap an amount to change it for ${escH(MONTHS[parseYM(ym).monthIdx])} only. Yearly bills are split into 12 monthly parts — don't log the yearly payment again when it comes.</div>
+    ${!fixedCountsIn(ym) && items.length ? `<div class="ev-set-note">${escH(MONTHS[parseYM(ym).monthIdx])} hasn't started yet: these are taken off on 1 ${escH(MONTHS[parseYM(ym).monthIdx])}.</div>` : ''}
     ${body || '<div class="empty-state" style="padding:14px">No fixed costs yet. Tap “+ Bill” to add rent, insurance and so on.</div>'}
   </div>`;
 }
@@ -5833,11 +6007,12 @@ function renderBudget() {
   if (!canViewPrivateData()) { el.innerHTML = '<div class="empty-state"><div class="e-icon">🔒</div>Sign in to plan your month</div>'; return; }
   const ym = viewYM();
   const l = ledgerFor(ym);
-  if (!l) { el.innerHTML = notStartedHtml(ym, 'budget'); return; }
+  if (!l) { el.innerHTML = legacyBudgetHtml(ym) + incomeCardHtml(ym); return; }
   const spend = sortedEnvelopes('spend');
   const save = sortedEnvelopes('save');
   el.innerHTML = `
     ${assignCardHtml(ym, l)}
+    ${incomeCardHtml(ym)}
     <div class="card">
       <div class="section-head">
         <div class="card-title">🛒 Spending envelopes <span class="ev-card-sub">put in for ${escH(MONTHS[currentMonthIdx])}</span></div>
@@ -6228,6 +6403,7 @@ function setEntryType(type) {
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
   updateCategoryFields();
+  if (!editingTxId) document.getElementById('addTxTitle').textContent = type === 'income' ? 'Add money in' : 'Add spending';
   hideCoverPanel();
   updateEnvHint();
 }
@@ -6281,7 +6457,7 @@ function availableFor(envId, ym, editing) {
   if (editing) {
     const t = editing.tx;
     const oldYm = ymKey(editing.year, editing.monthIdx);
-    if (isEuroTx(t) && t.type === 'expense' && txEnvId(t) === envId && oldYm <= ym) avail += txEuro(t);
+    if (t.type === 'expense' && txEnvId(t) === envId && oldYm <= ym) avail += txEuro(t);
   }
   return Math.round(avail * 100) / 100;
 }
@@ -6328,7 +6504,7 @@ function openAddTxModal(isEdit = false, options = {}) {
     const vy = viewYM();
     document.getElementById('txDate').value = vy === thisYMKey() ? today() : (vy < thisYMKey() ? `${vy}-${String(new Date(currentYear, currentMonthIdx + 1, 0).getDate()).padStart(2, '0')}` : `${vy}-01`);
     setEntryType(options.type === 'income' ? 'income' : 'expense');
-    document.getElementById('addTxTitle').textContent = 'Add entry';
+    document.getElementById('addTxTitle').textContent = options.type === 'income' ? 'Add money in' : 'Add spending';
     document.getElementById('saveTxBtn').textContent = '💾 Save';
     document.getElementById('deleteTxBtn').hidden = true;
     document.getElementById('txAmount').previousElementSibling.textContent = 'Amount (€)';
@@ -6372,7 +6548,7 @@ function editTransaction(txId) {
   }
   authorSel.value = t.author || currentDisplayName || '';
   setEntryType(t.type);
-  document.getElementById('addTxTitle').textContent = isBigPurchase(t) ? 'Change entry (big purchase)' : 'Change entry';
+  document.getElementById('addTxTitle').textContent = t.type === 'income' ? 'Change money in' : (isBigPurchase(t) ? 'Change spending (big purchase)' : 'Change spending');
   document.getElementById('saveTxBtn').textContent = '💾 Save changes';
   document.getElementById('deleteTxBtn').hidden = false;
   openAddTxModal(true);
@@ -6572,7 +6748,7 @@ function monthEntriesForList(ym) {
       txs.push({ id: 'fixed-' + i.fc.id, type: 'expense', date: first, amount: i.amount, currency: 'EUR', note: i.fc.name, _fixed: true, _group: g && !g.hidden ? g.name : '', _yearly: i.ver && i.ver.interval === 'yearly' ? i.ver.amount : 0 });
     });
   } else {
-    legacyOwnFixedList(state, ym).forEach(fe => {
+    legacyOwnList(state, ym, 'fixedExpenses').forEach(fe => {
       txs.push({ id: 'fixed-' + fe.id, type: 'expense', date: first, amount: fe.amount, currency: fe.currency || 'JPY', note: fe.name, category: fe.category || '', _fixed: true, _group: fe.category || '' });
     });
   }
@@ -7017,30 +7193,30 @@ function spendingGroups(ym, mode) {
   const future = ym > thisYMKey();   // fixed costs of months that haven't come yet are not counted
   if (isLegacyMonth(ym) && mode === 'envelope') {
     monthTransactions(ym).forEach(t => {
-      if (!isEuroTx(t) || t.type !== 'expense') return;
+      if (t.type !== 'expense') return;
       const env = envById(txEnvId(t));
       if (env) add(env.id, env.name, env.emoji, envColor(env), txEuro(t));
       else add('cat:' + (t.category || 'Not sorted'), t.category || 'Not sorted', '❔', UNSORTED_COLOR, txEuro(t));
     });
-    if (!future) add('fixed', 'Fixed costs', '📌', FIXED_COLOR, legacyOwnFixedList(state, ym).filter(f => f.currency === 'EUR').reduce((s, f) => s + (Number(f.amount) || 0), 0));
+    if (!future) add('fixed', 'Fixed costs', '📌', FIXED_COLOR, legacyOwnList(state, ym, 'fixedExpenses').reduce((s, f) => s + toEuro(f.amount, f.currency), 0));
     return [...groups.values()].sort((x, y) => y.amount - x.amount);
   }
   if (isLegacyMonth(ym)) {
     // Before the start month: the old categories, colors and icons, fixed bills in their category
     monthTransactions(ym).forEach(t => {
-      if (!isEuroTx(t) || t.type !== 'expense') return;
+      if (t.type !== 'expense') return;
       const c = t.category || 'Other';
       add('cat:' + c, c, CAT_ICONS[c] || '💰', CAT_COLORS[c] || UNSORTED_COLOR, txEuro(t));
     });
-    legacyOwnFixedList(state, ym).forEach(f => {
-      if (f.currency !== 'EUR' || future) return;
+    legacyOwnList(state, ym, 'fixedExpenses').forEach(f => {
+      if (future) return;
       const c = f.category || 'Other';
-      add('cat:' + c, c, CAT_ICONS[c] || '💰', CAT_COLORS[c] || UNSORTED_COLOR, Number(f.amount) || 0);
+      add('cat:' + c, c, CAT_ICONS[c] || '💰', CAT_COLORS[c] || UNSORTED_COLOR, toEuro(f.amount, f.currency));
     });
     return [...groups.values()].sort((x, y) => y.amount - x.amount);
   }
   monthTransactions(ym).forEach(t => {
-    if (!isEuroTx(t) || t.type !== 'expense') return;
+    if (t.type !== 'expense') return;
     const env = envById(txEnvId(t));
     if (env) add(env.id, env.name, env.emoji, envColor(env), txEuro(t));
     else add('cat:' + (t.category || 'Not sorted'), t.category || 'Not sorted', '❔', UNSORTED_COLOR, txEuro(t));
@@ -7049,7 +7225,7 @@ function spendingGroups(ym, mode) {
   return [...groups.values()].sort((a, b) => b.amount - a.amount);
 }
 function moneyInFor(ym) {
-  return Math.round(monthTransactions(ym).reduce((s, t) => s + (isEuroTx(t) && t.type === 'income' ? txEuro(t) : 0), 0) * 100) / 100;
+  return Math.round(monthTransactions(ym).reduce((s, t) => s + (t.type === 'income' ? txEuro(t) : 0), 0) * 100) / 100;
 }
 
 function cssVar(name, fallback) {
@@ -7081,8 +7257,8 @@ function envCardHtml(e, l) {
   return `<button type="button" class="env-card lvl-${level.key}${openEnvId === e.id ? ' is-open' : ''}" style="--env:${envColor(e)}" onclick="toggleEnvDetail(${jsArg(e.id)})" aria-expanded="${openEnvId === e.id}">
     <span class="env-flap" aria-hidden="true"></span>
     <span class="env-top"><span class="env-ico" aria-hidden="true">${escH(e.emoji)}</span><span class="env-name">${escH(e.name)}</span></span>
-    <span class="env-amt${over ? ' is-over' : ''}">${over ? fmt(-left) : fmt(left)}</span>
-    <span class="env-sub">${over ? 'over' : escH(sub)}</span>
+    <span class="env-amt${over ? ' is-over' : ''}">${fmt(left)}</span>
+    <span class="env-sub">${over ? 'over budget' : escH(sub)}</span>
     <span class="env-meter" aria-hidden="true"><span style="width:${level.key === 'none' ? 0 : pct}%"></span></span>
     <span class="env-status"><span class="lvl-dot"></span>${escH(level.key === 'none' ? (avail > 0 ? 'Nothing spent' : 'Empty') : level.label)}${level.key !== 'none' && level.key !== 'over' ? ` · ${level.pct}%` : ''}</span>
   </button>`;
@@ -7111,7 +7287,7 @@ function toggleEnvDetail(id) {
 }
 
 function fixedDetailHtml(ym) {
-  const items = fixedListFor(ym);
+  const items = fixedListFor(ym, true);
   if (!items.length) return '<div class="ev-detail-none">No fixed costs yet — add them on the Budget page.</div>';
   const line = i => {
     const yearly = i.ver && i.ver.interval === 'yearly';
@@ -7128,7 +7304,7 @@ function fixedDetailHtml(ym) {
 }
 
 function unsortedDetailHtml(ym) {
-  const txs = monthTransactions(ym).filter(t => isEuroTx(t) && t.type === 'expense' && !txEnvId(t));
+  const txs = monthTransactions(ym).filter(t => t.type === 'expense' && !txEnvId(t));
   return `<div class="ev-detail-note">These still have an old category. Tap one to choose its envelope.</div>
     <div class="ev-detail-list">${txs.map(t => `<button type="button" class="ev-detail-item" onclick="editTransaction(${jsArg(t.id)})"><span>${escH(shortDate(t.date))} · ${escH(t.note || 'No note')} <em class="ev-tag">${escH(t.category || '')}</em></span><strong>−${fmt(txEuro(t))}</strong></button>`).join('')}</div>`;
 }
@@ -7175,7 +7351,8 @@ function renderHome() {
   if (pool > 0.004) poolLine = `<button type="button" class="hero-pill" onclick="showPage('budget')">✨ ${fmt(pool)} not in an envelope yet</button>`;
   else if (pool < -0.004) poolLine = `<button type="button" class="hero-pill is-bad" onclick="showPage('budget')">${fmt(-pool)} more planned than you have →</button>`;
 
-  const fixedTotal = l.fixedTotal;
+  const fixedStarted = fixedCountsIn(ym);
+  const fixedTotal = fixedListFor(ym, true).reduce((s, i) => s + i.amount, 0);
   const extraCards = [];
   if (l.unsortedSpent > 0.004) {
     extraCards.push(`<button type="button" class="env-card is-plain${openEnvId === '__unsorted__' ? ' is-open' : ''}" style="--env:${UNSORTED_COLOR}" onclick="toggleEnvDetail('__unsorted__')">
@@ -7191,8 +7368,8 @@ function renderHome() {
       <span class="env-flap" aria-hidden="true"></span>
       <span class="env-top"><span class="env-ico" aria-hidden="true">📌</span><span class="env-name">Fixed costs</span></span>
       <span class="env-amt">${fmt(fixedTotal)}</span>
-      <span class="env-sub">${fixedListFor(ym).length} bills</span>
-      <span class="env-status lvl-paid"><span class="lvl-dot"></span>Counted automatically</span>
+      <span class="env-sub">${fixedListFor(ym, true).length} bills</span>
+      <span class="env-status lvl-paid"><span class="lvl-dot"></span>${fixedStarted ? 'Counted automatically' : 'From 1 ' + escH(MONTHS[parseYM(ym).monthIdx])}</span>
     </button>`);
   }
 
@@ -7270,11 +7447,65 @@ function drawHomeChart(ym) {
 // ════════════════════════════════════════════════
 function monthCurrency(ym) {
   const txs = monthTransactions(ym);
-  if (txs.some(isEuroTx) || legacyOwnFixedList(state, ym).some(f => f.currency === 'EUR')) return 'EUR';
+  if (txs.some(isEuroTx) || legacyOwnList(state, ym, 'fixedExpenses').some(f => f.currency === 'EUR')) return 'EUR';
   return txs.length ? 'JPY' : 'EUR';
 }
 
-function legacyHomeHtml(ym) {
+// The old app's own list for a month (fixed bills / planned income repeated from earlier months).
+// For showing a past month only that month's own list is used (the old app
+// copied the list into each month), so nothing shows that wasn't there before.
+function legacyOwnList(S, ym, kind, walkBack = false) {
+  const flag = kind === 'fixedExpenses' ? 'fixedCarried' : 'incomeCarried';
+  let cur = ym;
+  for (let i = 0; i < (walkBack ? 36 : 1); i++) {
+    const m = peekMonth(cur, S);
+    if (m && ((m[kind] || []).length || m[flag])) return m[kind] || [];
+    cur = ymPrev(cur);
+  }
+  return [];
+}
+
+// Budget page for a month before the envelopes start: what you planned and what you had.
+function legacyBudgetHtml(ym) {
+  const d = legacyMonthData(ym);
+  const money = d.money;
+  const month = MONTHS[parseYM(ym).monthIdx];
+  const income = monthTransactions(ym).filter(t => t.type === 'income' && ((d.cur === 'EUR') === isEuroTx(t))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const fixed = legacyOwnList(state, ym, 'fixedExpenses');
+  const planned = legacyOwnList(state, ym, 'plannedIncome');
+  const rows = d.rows.map(r => {
+    const over = r.left < 0;
+    return `<div class="lg-row lvl-${r.level.key}" style="--env:${CAT_COLORS[r.c] || '#eee'}">
+      <div class="lg-name"><span class="ev-bubble" aria-hidden="true">${CAT_ICONS[r.c] || '💰'}</span>${escH(r.c)}</div>
+      <div class="lg-nums"><strong class="${over ? 'is-over' : ''}">${r.budget > 0 ? money(r.left) : money(r.spent)}</strong>${r.budget > 0 ? (over ? 'over budget' : 'left') : 'spent · no budget'}</div>
+      ${r.budget > 0 ? `<div class="lg-meter" aria-hidden="true"><span style="width:${Math.min(100, Math.max(0, r.level.pct))}%"></span></div>` : ''}
+      <div class="lg-meta"><span>Planned ${money(r.budget)} · spent ${money(r.spent)}</span><span>${r.budget > 0 ? r.level.pct + '% · ' + escH(r.level.label) : ''}</span></div>
+    </div>`;
+  }).join('');
+  const line = (name, sub, amt) => `<div class="lg-list-line"><span>${escH(name)}${sub ? `<small>${escH(sub)}</small>` : ''}</span><strong>${amt}</strong></div>`;
+  const amtOf = x => (x.currency === 'EUR' ? fmt : fmtYen)(Number(x.amount) || 0);
+  return `<div class="card">
+      <div class="section-head"><div class="card-title">📋 ${escH(month)} plan <span class="ev-card-sub">like before · read only</span></div>
+        <button class="btn btn-ghost btn-sm" onclick="goToYM('${state.startMonth}', 'budget')">Plan ${escH(MONTHS[parseYM(state.startMonth).monthIdx])} →</button></div>
+      <div class="lg-sum">
+        <div><span>💰 Money in</span><strong>${money(income)}</strong></div>
+        <div><span>📋 Planned budget</span><strong>${money(d.totalBudget)}</strong></div>
+        <div><span>💸 Spent</span><strong>${money(d.totalSpentAll)}</strong></div>
+        <div><span>✅ Left in budget</span><strong class="${d.totalBudget - d.totalSpent < 0 ? 'ev-neg' : ''}">${money(d.totalBudget - d.totalSpent)}</strong></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-head"><div class="card-title">🗂️ Budget by category</div></div>
+      ${rows || `<div class="viz-empty">No budget or spending in ${escH(ymLabel(ym))}.</div>`}
+    </div>
+    <div class="card">
+      <div class="section-head"><div class="card-title">🔒 Fixed expenses <span class="ev-card-sub">${fixed.length ? money(fixed.filter(f => (f.currency === 'EUR') === (d.cur === 'EUR')).reduce((s, f) => s + (Number(f.amount) || 0), 0)) : ''}</span></div></div>
+      ${fixed.length ? fixed.map(f => line(f.name || 'Bill', f.category, amtOf(f))).join('') : '<div class="ev-set-note" style="margin:0">No fixed expenses this month.</div>'}
+    </div>
+    ${planned.length ? `<div class="card"><div class="section-head"><div class="card-title">📥 Planned income</div></div>${planned.map(p => line(p.name || 'Income', p.category, amtOf(p))).join('')}</div>` : ''}`;
+}
+
+function legacyMonthData(ym) {
   const cur = monthCurrency(ym);
   const money = cur === 'EUR' ? fmt : fmtYen;
   const inCur = x => (cur === 'EUR') === (x.currency === 'EUR');
@@ -7285,7 +7516,7 @@ function legacyHomeHtml(ym) {
     spent[c] = (spent[c] || 0) + (Number(t.amount) || 0);
     otherCats.add(c);
   });
-  legacyOwnFixedList(state, ym).forEach(f => {
+  legacyOwnList(state, ym, 'fixedExpenses').forEach(f => {
     if (!inCur(f)) return;
     const c = f.category || 'Other';
     spent[c] = (spent[c] || 0) + (Number(f.amount) || 0);
@@ -7293,7 +7524,7 @@ function legacyHomeHtml(ym) {
   });
   const cats = [...new Set(LEGACY_EXPENSE_CATS.concat(Object.keys(spent)))];
   const rows = cats.map(c => {
-    const b = legacyBudgetFor(state, ym, c);
+    const b = legacyBudgetFor(state, ym, c, false);
     const budget = b && (b.currency === 'EUR') === (cur === 'EUR') ? b.amount : 0;
     const s = Math.round((spent[c] || 0) * 100) / 100;
     let level = getBudgetLevel(s, budget);
@@ -7305,6 +7536,12 @@ function legacyHomeHtml(ym) {
 
   const totalBudget = rows.reduce((s, r) => s + r.budget, 0);
   const totalSpent = rows.filter(r => r.budget > 0).reduce((s, r) => s + r.spent, 0);
+  const totalSpentAll = rows.reduce((s, r) => s + r.spent, 0);
+  return { cur, money, rows, totalBudget, totalSpent, totalSpentAll };
+}
+
+function legacyHomeHtml(ym) {
+  const { money, rows, totalBudget, totalSpent } = legacyMonthData(ym);
   const lvl = getBudgetLevel(totalSpent, totalBudget);
   const left = totalBudget - totalSpent;
   const tiles = rows.map(r => {
@@ -7385,9 +7622,16 @@ function renderGlance() {
   el.innerHTML = `<div class="glance-grid">${main}
     <div class="glance-stats">
       <div class="glance-stat"><span class="glance-stat-label">💰 Money in</span><span class="glance-stat-value viz-num">${fmt(inn)}</span><span class="glance-stat-sub">incl. money taken from savings</span></div>
-      <div class="glance-stat"><span class="glance-stat-label">💸 Money out</span><span class="glance-stat-value viz-num">${fmt(out)}</span><span class="glance-stat-sub">incl. fixed costs</span></div>
+      <div class="glance-stat"><span class="glance-stat-label">💸 Money out</span><span class="glance-stat-value viz-num">${fmt(out)}</span><span class="glance-stat-sub">${ym > thisYMKey() ? 'fixed costs count once the month starts' : 'incl. fixed costs'}</span></div>
       <div class="glance-stat"><span class="glance-stat-label">${diff >= 0 ? '🐷 Left over' : '⚠️ More out than in'}</span><span class="glance-stat-value viz-num${diff < 0 ? ' ink-bad' : ''}">${fmt(Math.abs(diff))}</span><span class="glance-stat-sub">money in − money out</span></div>
     </div></div>`;
+}
+
+// A month that hasn't started yet: its fixed costs are not money out yet — say so.
+function notYetFixedNote(ym) {
+  if (ym <= thisYMKey() || isLegacyMonth(ym)) return '';
+  const planned = (state.fixedCosts || []).filter(fc => fixedActiveIn(fc, ym)).reduce((s, fc) => s + fixedAmountFor(fc, ym), 0);
+  return planned > 0 ? `<div class="glance-note">📌 Fixed costs of ${fmt(planned)} are not in here yet — they count as money out from 1 ${escH(MONTHS[parseYM(ym).monthIdx])}, when the month starts.</div>` : '';
 }
 
 function renderWhereMoneyWent() {
@@ -7395,7 +7639,7 @@ function renderWhereMoneyWent() {
   if (!canViewPrivateData()) return lockedViz('whereBody');
   const ym = viewYM();
   const rows = spendingGroups(ym);
-  if (!rows.length) { el.innerHTML = `<div class="viz-empty">Nothing spent in ${escH(ymLabel(ym))} yet.</div>`; return; }
+  if (!rows.length) { el.innerHTML = `<div class="viz-empty">Nothing spent in ${escH(ymLabel(ym))} yet.</div>${notYetFixedNote(ym)}`; return; }
   const total = rows.reduce((s, r) => s + r.amount, 0);
   const max = rows[0].amount;
   const top = rows[0];
@@ -7406,7 +7650,7 @@ function renderWhereMoneyWent() {
         <div class="where-amount">${fmt(r.amount)}<span class="where-share">${share === 0 ? '<1' : share}%</span></div>
         <div class="where-bar" aria-hidden="true"><span style="width:${Math.max(1, (r.amount / max) * 100).toFixed(1)}%;background:color-mix(in srgb, ${r.color} 72%, #8a7a62 28%)"></span></div></div>`;
     }).join('')}</div>
-    <div class="where-total"><span>Total in ${escH(MONTHS[currentMonthIdx])}</span><b>${fmt(total)}</b></div>`;
+    <div class="where-total"><span>Total in ${escH(MONTHS[currentMonthIdx])}</span><b>${fmt(total)}</b></div>${notYetFixedNote(ym)}`;
 }
 
 function renderMonthlySpending() {
