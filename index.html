@@ -3457,6 +3457,47 @@ html[data-theme="dark"] .ev-bubble { box-shadow:none; }
 html[data-theme="dark"] .lg-row { background:color-mix(in srgb, var(--env) 12%, var(--surface)); border-color:var(--border); }
 @media (max-width:700px) { .lg-sum { grid-template-columns:repeat(2, minmax(0,1fr)); } }
 
+/* Envelopes use the old tile look; they can be tapped to look inside */
+.env-tile { cursor:pointer; transition:transform .15s ease, box-shadow .15s ease; }
+.env-tile:hover { transform:translateY(-2px); }
+.env-tile:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.env-tile.is-open { outline:2px solid var(--accent); outline-offset:2px; }
+
+.ev-income-total { --env:#cfe9d9; cursor:default; border-width:1.5px; }
+.ev-income-total:hover { border-color:color-mix(in srgb, var(--env) 80%, var(--border)); }
+.ev-income-total .ev-income-name { font-weight: 500; }
+.ev-income-total .ev-income-amt { font-size:1.15rem; font-weight: 500; }
+
+.ev-fsingle { padding:4px 14px; }
+.ev-fsingle .ev-fline { padding-left:0; }
+.ev-fsingle .ev-fline-name { font-weight:500; }
+
+.ev-fixed-big { font-family:'Fraunces',Georgia,serif; font-size:2.1rem; font-weight:400; line-height:1.15; margin:2px 0 6px; font-variant-numeric:tabular-nums; color:var(--text); }
+.ev-fixed-big span { font-family:'Manrope',system-ui,sans-serif; font-size:0.84rem; color:var(--text-muted); margin-left:8px; }
+.ev-fixed-total { --env:#e5e0f0; }
+.ev-fixed-total .ev-income-amt { color:var(--text); }
+
+/* Budget rows: the number in the envelope is the big thing, filling in is a small link */
+.ev-brow-big { margin:6px 0 0 38px; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+.ev-brow-big strong { font-family:'Fraunces',Georgia,serif; font-size:1.6rem; font-weight:400; line-height:1.1; font-variant-numeric:tabular-nums; color:var(--text); }
+.ev-brow-big span { font-size:0.78rem; color:var(--text-muted); }
+.ev-link { background:none; border:none; padding:2px 0; margin:0; font:500 0.76rem 'Manrope',system-ui,sans-serif; color:var(--accent); text-decoration:underline; text-decoration-color:color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset:3px; cursor:pointer; font-variant-numeric:tabular-nums; }
+.ev-link:hover { text-decoration-color:var(--accent); }
+.ev-link:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
+.ev-bud-input { padding:8px 10px 8px 24px; font-size:0.95rem; width:104px; }
+@media (max-width:700px) { .ev-brow-big { margin-left:0; } .ev-brow-big strong { font-size:1.45rem; } }
+
+.hero-stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; text-align:left; }
+.hero-stats > div { padding:12px 14px; border-radius:14px; background:color-mix(in srgb, var(--surface) 75%, transparent); border:1px solid var(--border); }
+.hero-stats span { display:block; font-size:0.76rem; color:var(--text-muted); }
+.hero-stats strong { display:block; font-family:'Fraunces',Georgia,serif; font-size:1.45rem; font-weight:400; margin-top:2px; font-variant-numeric:tabular-nums; color:var(--text); }
+.hero-stats small { display:block; font-size:0.7rem; color:var(--text-soft); margin-top:1px; }
+
+.ev-unassigned { --env:#fff1c9; cursor:default; margin-bottom:14px; }
+.ev-unassigned:hover { border-color:color-mix(in srgb, var(--env) 80%, var(--border)); }
+.ev-unassigned .ev-income-name { font-weight: 500; }
+.ev-unassigned .btn { flex:none; }
+
 
 /* finer text */
 b, strong { font-weight: 600; }
@@ -5861,12 +5902,18 @@ function incomeCardHtml(ym) {
         <span class="ev-bubble" aria-hidden="true">${escH(INCOME_ICONS[t.category] || '💰')}</span>
         <span class="ev-income-text"><span class="ev-income-name">${escH(t.note || t.category || 'Money in')}</span><span class="ev-income-meta">${escH(t.category || '')} · ${escH(shortDate(t.date))}${t.author ? ' · ' + escH(t.author) : ''}</span></span>
         <span class="ev-income-amt">+${fmtTx(t)}</span></button>`).join('')}</div>`
-      : '<div class="ev-set-note" style="margin:0">Nothing came in yet. Log it on the Money page (+ → Money in), or here.</div>'}
-    <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="openAddTxModal(false, { type: 'income' })">+ Money in</button>`;
-  const counted = l ? `<div class="ev-set-note" style="margin:12px 0 0">Counted for ${escH(month)}: <strong>${fmt(l.moneyIn)}</strong> — for each kind of income, what you planned, or what came in if that is more.</div>` : '';
+      : '<div class="ev-set-note" style="margin:0">Nothing came in yet.</div>'}`;
+  // One clear total, in the same style as the income rows
+  const totalAmount = l ? fmt(l.moneyIn) : fmtSum(sumMoney(received));
+  const counted = `<div class="ev-income-row ev-income-total" title="For each kind of income: what you planned, or what came in if that is more">
+      <span class="ev-bubble" aria-hidden="true">💰</span>
+      <span class="ev-income-text"><span class="ev-income-name">Total income</span><span class="ev-income-meta">${escH(month)}</span></span>
+      <span class="ev-income-amt">${totalAmount}</span>
+    </div>`;
   return `<div class="card ev-income">
     <div class="section-head"><div class="card-title">💰 Income <span class="ev-card-sub">${escH(month)}</span></div></div>
-    ${planHtml}${recHtml}${counted}
+    ${planHtml}${recHtml}
+    <div style="margin-top:14px">${counted}</div>
   </div>`;
 }
 
@@ -5944,7 +5991,7 @@ function budgetRowHtml(e, ym, l) {
       <button type="button" class="ev-brow-name" onclick="openEnvelopeForm(${jsArg(e.id)})" title="Change name, emoji, color or position">
         <span class="ev-bubble" aria-hidden="true">${escH(e.emoji)}</span><span>${escH(e.name)}</span> <span class="ev-edit-ico" aria-hidden="true">✏️</span>
       </button>
-      <div class="ev-brow-bal">In envelope: <strong class="${amountClass(bal)}" data-num="bal">${leftText(bal)}</strong>${goal}</div>
+      <div class="ev-brow-big"><strong class="${amountClass(bal)}" data-num="bal">${leftText(bal)}</strong><span>in envelope${(l.spent[e.id] || 0) > 0 ? ` · spent ${fmt(l.spent[e.id])}` : ''}${goal}</span></div>
     </div>
     <div class="ev-brow-input">
       <label class="ev-sr" for="bud-${escH(e.id)}">Put into ${escH(e.name)} this month</label>
@@ -5953,11 +6000,7 @@ function budgetRowHtml(e, ym, l) {
     </div>
     <div class="ev-brow-meter" aria-hidden="true"><span style="width:${meterPct}%"></span></div>
     <div class="ev-brow-hints">
-      <span>${escH(hints.join(' · '))}</span>
-      <span class="ev-brow-btns">
-        <button type="button" class="ev-chip" onclick="useBudgetValue(${jsArg(e.id)}, ${last.amount})">Use last</button>
-        ${avg && avg.months ? `<button type="button" class="ev-chip" onclick="useBudgetValue(${jsArg(e.id)}, ${Math.round(avg.avg)})">Use average</button>` : ''}
-      </span>
+      <span>Tap to fill in: <button type="button" class="ev-link" data-use="last" onclick="useBudgetValue(${jsArg(e.id)}, ${last.amount})">${escH(last.label)} ${fmt(last.amount)}</button>${avg && avg.months ? ` · <button type="button" class="ev-link" data-use="avg" onclick="useBudgetValue(${jsArg(e.id)}, ${Math.round(avg.avg)})">average spent ${fmt(avg.avg)}</button>` : ''}</span>
     </div>
   </div>`;
 }
@@ -5975,7 +6018,8 @@ function fixedManageHtml(ym) {
     </div>`;
   };
   const singles = items.filter(i => !groupById(i.fc.groupId) || groupById(i.fc.groupId).hidden);
-  let body = singles.map(line).join('');
+  // Single bills get the same soft card as the groups
+  let body = singles.map(i => `<div class="ev-fgroup ev-fsingle">${line(i)}</div>`).join('');
   groups.forEach(g => {
     const inG = items.filter(i => i.fc.groupId === g.id);
     const gTotal = inG.reduce((s, i) => s + i.amount, 0);
@@ -5987,17 +6031,21 @@ function fixedManageHtml(ym) {
       ${inG.map(line).join('') || '<div class="ev-fline-empty">No bills in this group yet</div>'}
     </div>`;
   });
+  const month = MONTHS[parseYM(ym).monthIdx];
+  const started = fixedCountsIn(ym);
   return `<div class="card">
     <div class="section-head">
-      <div class="card-title">📌 Fixed costs <span class="ev-card-sub">${fmt(total)} a month</span></div>
-      <div class="btn-row">
-        <button class="btn btn-ghost btn-sm" onclick="openGroupForm('')">+ Group</button>
-        <button class="btn btn-primary btn-sm" onclick="openFixedForm('')">+ Bill</button>
-      </div>
+      <div class="card-title">📌 Fixed costs</div>
+      <button class="btn btn-primary btn-sm" onclick="openFixedForm('')">+ Bill</button>
     </div>
-    <div class="ev-set-note" style="margin-bottom:10px">These are counted every month by themselves. Tap an amount to change it for ${escH(MONTHS[parseYM(ym).monthIdx])} only. Yearly bills are split into 12 monthly parts — don't log the yearly payment again when it comes.</div>
-    ${!fixedCountsIn(ym) && items.length ? `<div class="ev-set-note">${escH(MONTHS[parseYM(ym).monthIdx])} hasn't started yet: these are taken off on 1 ${escH(MONTHS[parseYM(ym).monthIdx])}.</div>` : ''}
+    <div class="ev-fixed-big">${fmt(total)}<span>a month${started ? '' : ' · taken off on 1 ' + escH(month)}</span></div>
+    <div class="ev-set-note" style="margin-bottom:10px">Counted every month by themselves. Tap an amount to change it for ${escH(month)} only.</div>
     ${body || '<div class="empty-state" style="padding:14px">No fixed costs yet. Tap “+ Bill” to add rent, insurance and so on.</div>'}
+    ${items.length ? `<div class="ev-income-row ev-income-total ev-fixed-total" style="margin-top:12px">
+      <span class="ev-bubble" aria-hidden="true">📌</span>
+      <span class="ev-income-text"><span class="ev-income-name">Total fixed costs</span><span class="ev-income-meta">${escH(month)} · ${items.length} bills</span></span>
+      <span class="ev-income-amt">${fmt(total)}</span>
+    </div>` : ''}
   </div>`;
 }
 
@@ -6025,6 +6073,7 @@ function renderBudget() {
         <div class="card-title">💰 Savings <span class="ev-card-sub">for bigger planned things</span></div>
         <button class="btn btn-ghost btn-sm" onclick="openEnvelopeForm('', 'save')">+ Savings</button>
       </div>
+      ${unassignedBannerHtml(ym, l)}
       ${save.map(e => budgetRowHtml(e, ym, l)).join('') || '<div class="ev-set-note" style="padding:4px 2px 2px">No savings yet. Add one for things like the car or a vacation.</div>'}
     </div>
     ${fixedManageHtml(ym)}`;
@@ -6245,7 +6294,9 @@ function removeEnvelope(env) {
 // FIXED COSTS: add, change, stop, correct one month
 // ════════════════════════════════════════════════
 function groupOptions() {
-  return [{ value: '', label: 'No group' }].concat(sortedGroups().map(g => ({ value: g.id, label: `${g.emoji} ${g.name}` })));
+  return [{ value: '', label: 'No group' }]
+    .concat(sortedGroups().map(g => ({ value: g.id, label: `${g.emoji} ${g.name}` })))
+    .concat([{ value: '__new__', label: '＋ New group…' }]);
 }
 
 function openFixedForm(id) {
@@ -6262,7 +6313,13 @@ function openFixedForm(id) {
       { id: 'amount', label: 'Amount (€)', type: 'number', value: ver ? ver.amount : '', placeholder: '0,00', full: false },
       { id: 'interval', label: 'How often', type: 'select', value: ver ? ver.interval : 'monthly', options: [{ value: 'monthly', label: 'Every month' }, { value: 'yearly', label: 'Once a year (÷ 12)' }], full: false },
       { id: 'group', label: 'Group', type: 'select', value: fc ? fc.groupId : '', options: groupOptions() },
+      { id: 'newGroup', label: 'Name of the new group', value: '', placeholder: 'e.g. Kids', maxlength: 60, hidden: true },
     ],
+    afterRender: () => {
+      const sel = document.getElementById('fm_group');
+      const wrap = document.querySelector('[data-field="newGroup"]');
+      sel.addEventListener('change', () => { wrap.hidden = sel.value !== '__new__'; if (!wrap.hidden) document.getElementById('fm_newGroup').focus(); });
+    },
     saveLabel: fc ? 'Save' : 'Add',
     onSave: v => {
       const name = v.name.trim();
@@ -6270,6 +6327,13 @@ function openFixedForm(id) {
       if (!name || !(amount > 0)) return 'Please fill in a name and an amount';
       const interval = v.interval === 'yearly' ? 'yearly' : 'monthly';
       const from = ym < state.startMonth ? state.startMonth : ym;
+      if (v.group === '__new__') {
+        const gName = (v.newGroup || '').trim();
+        if (!gName) return 'Please give the new group a name';
+        const g = { id: 'fg-' + uid(), name: gName, emoji: '📌', order: sortedGroups().length, hidden: false, createdAt: nowIso() };
+        state.fixedGroups.push(g);
+        v.group = g.id;
+      }
       const fresh = fc ? (state.fixedCosts || []).find(f => f.id === fc.id) : null;
       if (fc && !fresh) return 'This bill was removed on the other phone';
       if (!fc) {
@@ -7246,35 +7310,40 @@ function compactMoney(v) {
 let openEnvId = '';
 let homeChart = null;
 
+// One tile, in the same style as the old "Budget left by category" tiles.
+function tileHtml({ key, icon, color, name, amount, amountClass, sub, pct, levelKey, status }) {
+  const open = openEnvId === key;
+  return `<div class="blc-tile env-tile lvl-${levelKey}${open ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${open}"
+      onclick="toggleEnvDetail(${jsArg(key)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleEnvDetail(${jsArg(key)})}">
+    <div class="blc-top"><span class="blc-ico" style="background:${color}" aria-hidden="true">${escH(icon)}</span><span class="blc-name">${escH(name)}</span></div>
+    <div class="blc-amount${amountClass ? ' ' + amountClass : ''}">${amount}</div>
+    <div class="blc-sub">${sub}</div>
+    ${pct == null ? '' : `<div class="blc-meter-row"><div class="lvl-meter" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, pct))}%"></span></div><span class="blc-pct">${Math.round(pct)}%</span></div>`}
+    <div class="lvl-status"><span class="lvl-dot"></span>${status}</div>
+  </div>`;
+}
+
 function envCardHtml(e, l) {
   const left = l.envEnd[e.id] || 0;
   const avail = envAvailable(l, e.id);
   const spent = l.spent[e.id] || 0;
   const level = getBudgetLevel(spent, avail);
   const over = left < -0.004;
-  const pct = Math.max(0, Math.min(100, level.pct));
-  const sub = avail > 0 ? `left of ${fmt(avail)}` : (spent > 0 ? `spent · nothing put in` : 'nothing put in yet');
-  return `<button type="button" class="env-card lvl-${level.key}${openEnvId === e.id ? ' is-open' : ''}" style="--env:${envColor(e)}" onclick="toggleEnvDetail(${jsArg(e.id)})" aria-expanded="${openEnvId === e.id}">
-    <span class="env-flap" aria-hidden="true"></span>
-    <span class="env-top"><span class="env-ico" aria-hidden="true">${escH(e.emoji)}</span><span class="env-name">${escH(e.name)}</span></span>
-    <span class="env-amt${over ? ' is-over' : ''}">${fmt(left)}</span>
-    <span class="env-sub">${over ? 'over budget' : escH(sub)}</span>
-    <span class="env-meter" aria-hidden="true"><span style="width:${level.key === 'none' ? 0 : pct}%"></span></span>
-    <span class="env-status"><span class="lvl-dot"></span>${escH(level.key === 'none' ? (avail > 0 ? 'Nothing spent' : 'Empty') : level.label)}${level.key !== 'none' && level.key !== 'over' ? ` · ${level.pct}%` : ''}</span>
-  </button>`;
+  if (level.key === 'none') {
+    return tileHtml({ key: e.id, icon: e.emoji, color: envColor(e), name: e.name, amount: fmt(left), sub: 'nothing in the envelope', pct: null, levelKey: 'none', status: 'Empty' });
+  }
+  return tileHtml({ key: e.id, icon: e.emoji, color: envColor(e), name: e.name,
+    amount: fmt(left), sub: over ? `over · had ${fmt(avail)}` : `left of ${fmt(avail)}`,
+    pct: level.pct, levelKey: level.key, status: escH(level.label) });
 }
 
 function saveCardHtml(e, l) {
   const bal = l.envEnd[e.id] || 0;
   const goal = e.target > 0;
-  const pct = goal ? Math.max(0, Math.min(100, Math.round((bal / e.target) * 100))) : 0;
-  return `<button type="button" class="env-card is-save${openEnvId === e.id ? ' is-open' : ''}" style="--env:${envColor(e)}" onclick="toggleEnvDetail(${jsArg(e.id)})" aria-expanded="${openEnvId === e.id}">
-    <span class="env-flap" aria-hidden="true"></span>
-    <span class="env-top"><span class="env-ico" aria-hidden="true">${escH(e.emoji)}</span><span class="env-name">${escH(e.name)}</span></span>
-    <span class="env-amt${bal < -0.004 ? ' is-over' : ''}">${fmt(bal)}</span>
-    <span class="env-sub">${goal ? `of ${fmt(e.target)} goal` : 'saved'}</span>
-    ${goal ? `<span class="env-meter is-goal" aria-hidden="true"><span style="width:${pct}%"></span></span><span class="env-status">${pct}% there</span>` : `<span class="env-status">+${fmt(l.budgets[e.id] || 0)} this month</span>`}
-  </button>`;
+  const pct = goal ? Math.round((bal / e.target) * 100) : null;
+  return tileHtml({ key: e.id, icon: e.emoji, color: envColor(e), name: e.name, amount: fmt(bal),
+    sub: goal ? `saved of ${fmt(e.target)}` : 'saved', pct, levelKey: bal < -0.004 ? 'over' : 'ok',
+    status: goal ? `${Math.max(0, pct)}% of the goal` : `+${fmt(l.budgets[e.id] || 0)} this month` });
 }
 
 function toggleEnvDetail(id) {
@@ -7348,29 +7417,20 @@ function renderHome() {
   if (isNow && leftToSpend > 0 && daysLeft > 0) perDay = `about <b>${fmt(leftToSpend / daysLeft)}</b> a day`;
 
   let poolLine = '';
-  if (pool > 0.004) poolLine = `<button type="button" class="hero-pill" onclick="showPage('budget')">✨ ${fmt(pool)} not in an envelope yet</button>`;
+  if (pool > 0.004) poolLine = `<button type="button" class="hero-pill" onclick="openAssignForm('${ym}')">✨ ${fmt(pool)} left over — put in savings</button>`;
   else if (pool < -0.004) poolLine = `<button type="button" class="hero-pill is-bad" onclick="showPage('budget')">${fmt(-pool)} more planned than you have →</button>`;
 
   const fixedStarted = fixedCountsIn(ym);
   const fixedTotal = fixedListFor(ym, true).reduce((s, i) => s + i.amount, 0);
   const extraCards = [];
   if (l.unsortedSpent > 0.004) {
-    extraCards.push(`<button type="button" class="env-card is-plain${openEnvId === '__unsorted__' ? ' is-open' : ''}" style="--env:${UNSORTED_COLOR}" onclick="toggleEnvDetail('__unsorted__')">
-      <span class="env-flap" aria-hidden="true"></span>
-      <span class="env-top"><span class="env-ico" aria-hidden="true">❔</span><span class="env-name">Not sorted</span></span>
-      <span class="env-amt">${fmt(l.unsortedSpent)}</span>
-      <span class="env-sub">spent · ${l.unsortedCount} to sort</span>
-      <span class="env-status">Tap to sort</span>
-    </button>`);
+    extraCards.push(tileHtml({ key: '__unsorted__', icon: '❔', color: UNSORTED_COLOR, name: 'Not sorted', amount: fmt(l.unsortedSpent),
+      sub: `spent · ${l.unsortedCount} to sort`, pct: null, levelKey: 'none', status: 'Tap to sort' }));
   }
   if (fixedTotal > 0) {
-    extraCards.push(`<button type="button" class="env-card is-plain${openEnvId === '__fixed__' ? ' is-open' : ''}" style="--env:${FIXED_COLOR}" onclick="toggleEnvDetail('__fixed__')">
-      <span class="env-flap" aria-hidden="true"></span>
-      <span class="env-top"><span class="env-ico" aria-hidden="true">📌</span><span class="env-name">Fixed costs</span></span>
-      <span class="env-amt">${fmt(fixedTotal)}</span>
-      <span class="env-sub">${fixedListFor(ym, true).length} bills</span>
-      <span class="env-status lvl-paid"><span class="lvl-dot"></span>${fixedStarted ? 'Counted automatically' : 'From 1 ' + escH(MONTHS[parseYM(ym).monthIdx])}</span>
-    </button>`);
+    extraCards.push(tileHtml({ key: '__fixed__', icon: '📌', color: FIXED_COLOR, name: 'Fixed costs', amount: fmt(fixedTotal),
+      sub: `${fixedListFor(ym, true).length} bills`, pct: fixedStarted ? 100 : 0, levelKey: 'paid',
+      status: fixedStarted ? 'Bills paid ✓' : 'From 1 ' + escH(MONTHS[parseYM(ym).monthIdx]) }));
   }
 
   const detailInSpend = openEnvId && (openEnvId.startsWith('__') || (envById(openEnvId) || {}).kind === 'spend');
@@ -7381,18 +7441,20 @@ function renderHome() {
       ${availAll > 0 ? `<div class="hero-meter" aria-hidden="true"><span style="width:${Math.min(100, level.pct)}%"></span></div>
       <div class="hero-sub">${fmt(spentAll)} of ${fmt(availAll)} spent · ${escH(daysLeftText(ym))}${perDay ? ' · ' + perDay : ''}</div>` : `<div class="hero-sub">${escH(daysLeftText(ym))}</div>`}
       ${poolLine}
+      ${heroStatsHtml(ym)}
     </div>
 
     <div class="card env-section">
-      <div class="section-head"><div class="card-title">✉️ Envelopes</div><button class="btn btn-ghost btn-sm" onclick="showPage('budget')">Plan →</button></div>
-      <div class="env-grid">${spend.map(e => envCardHtml(e, l)).join('')}${extraCards.join('')}</div>
+      <div class="section-head"><div class="card-title">✉️ Envelope left by category</div><button class="btn btn-ghost btn-sm" onclick="showPage('budget')">Plan →</button></div>
+      <div class="budget-left-grid">${spend.map(e => envCardHtml(e, l)).join('')}${extraCards.join('')}</div>
       ${detailInSpend ? detailPanelHtml(ym, l) : ''}
       ${spend.length ? '' : '<div class="ev-detail-none">No envelopes yet — add them on the Budget page.</div>'}
     </div>
 
-    ${save.length ? `<div class="card env-section">
+    ${save.length || l.poolEnd > 0.004 ? `<div class="card env-section">
       <div class="section-head"><div class="card-title">💰 Savings</div></div>
-      <div class="env-grid">${save.map(e => saveCardHtml(e, l)).join('')}</div>
+      ${unassignedBannerHtml(ym, l)}
+      ${save.length ? `<div class="budget-left-grid">${save.map(e => saveCardHtml(e, l)).join('')}</div>` : ''}
       ${!detailInSpend && openEnvId ? detailPanelHtml(ym, l) : ''}
     </div>` : ''}
 
@@ -7401,6 +7463,56 @@ function renderHome() {
 }
 
 // ── Spending by category (donut) ──
+// Two clear numbers under the big one: everything spent this month, and money in.
+function heroStatsHtml(ym) {
+  const groups = spendingGroups(ym);
+  const spent = groups.reduce((s, g) => s + g.amount, 0);
+  const fixed = (groups.find(g => g.key === 'fixed') || {}).amount || 0;
+  const l = ledgerFor(ym);
+  const moneyIn = l ? l.moneyIn : moneyInFor(ym);
+  return `<div class="hero-stats">
+    <div><span>💸 Spent in ${escH(MONTHS[parseYM(ym).monthIdx])}</span><strong>${fmt(spent)}</strong><small>${fixed > 0 ? 'incl. fixed costs ' + fmt(fixed) : 'all spending'}</small></div>
+    <div><span>💰 Money in</span><strong>${fmt(moneyIn)}</strong><small>${l ? 'planned or received' : 'received'}</small></div>
+  </div>`;
+}
+
+// Money that has no envelope yet: shown in the Savings area with one "Assign" button.
+function unassignedBannerHtml(ym, l) {
+  if (!l || !(l.poolEnd > 0.004)) return '';
+  return `<div class="ev-income-row ev-unassigned">
+    <span class="ev-bubble" aria-hidden="true">✨</span>
+    <span class="ev-income-text"><span class="ev-income-name">${fmt(l.poolEnd)} left over</span><span class="ev-income-meta">Money that isn't in any envelope</span></span>
+    <button type="button" class="btn btn-primary btn-sm" onclick="openAssignForm('${ym}')">Put in savings</button>
+  </div>`;
+}
+
+function openAssignForm(ym) {
+  const l = ledgerFor(ym);
+  if (!l || !(l.poolEnd > 0.004)) { toast('Nothing left to assign'); return; }
+  const save = sortedEnvelopes('save'), spend = sortedEnvelopes('spend');
+  const opt = e => ({ value: e.id, label: `${e.emoji} ${e.name}${e.kind === 'save' ? ' (savings)' : ''}` });
+  openFormModal({
+    title: 'Put in savings',
+    sub: `${fmt(l.poolEnd)} is left over in ${ymLabel(ym)}.`,
+    fields: [
+      { id: 'to', label: 'Which savings', type: 'select', value: (save[0] || spend[0] || {}).id || '', options: save.map(opt).concat(spend.map(opt)) },
+      { id: 'amount', label: 'How much (€)', type: 'number', value: l.poolEnd, help: `Up to ${fmt(l.poolEnd)}.` },
+    ],
+    saveLabel: 'Put in savings',
+    onSave: v => {
+      const amt = cleanMoney(parseFloat(v.amount || 0) || 0);
+      const cur = ledgerFor(ym);
+      if (!v.to || !envById(v.to)) return 'Please choose where it goes';
+      if (!(amt > 0)) return 'Please fill in an amount';
+      if (amt > cur.poolEnd + 0.004) return `Only ${fmt(cur.poolEnd)} is left over`;
+      state.moves.push({ id: 'mv-' + uid(), month: ym, from: 'pool', to: v.to, amount: amt, note: 'Left over, put in savings', author: currentDisplayName, createdAt: nowIso() });
+      scheduleSave(); renderAll();
+      toast(`${fmt(amt)} → ${envById(v.to).name} ✓`);
+      return '';
+    },
+  });
+}
+
 function homeChartCardHtml(ym) {
   return `<div class="card">
     <div class="section-head"><div class="card-title">📊 Spending by category</div><button class="btn btn-ghost btn-sm" onclick="showPage('charts')">More charts →</button></div>
@@ -7564,6 +7676,7 @@ function legacyHomeHtml(ym) {
       <div class="hero-num${left < 0 && totalBudget > 0 ? ' is-over' : ''}">${totalBudget > 0 ? money(Math.abs(left)) : money(rows.reduce((s, r) => s + r.spent, 0))}</div>
       ${totalBudget > 0 ? `<div class="hero-meter" aria-hidden="true"><span style="width:${Math.min(100, lvl.pct)}%"></span></div><div class="hero-sub">${money(totalSpent)} of ${money(totalBudget)} spent · ${escH(daysLeftText(ym))}</div>` : `<div class="hero-sub">${escH(daysLeftText(ym))}</div>`}
       ${isBefore ? `<button type="button" class="hero-pill" onclick="goToYM('${state.startMonth}', 'budget')">✉️ Envelopes start in ${escH(startLabel)} — plan it →</button>` : ''}
+      ${heroStatsHtml(ym)}
     </div>
     <div class="card">
       <div class="section-head"><div class="card-title">💵 Budget left by category</div><span class="viz-caption">${escH(ymLabel(ym))} · like before</span></div>
