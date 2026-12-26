@@ -3498,6 +3498,19 @@ html[data-theme="dark"] .lg-row { background:color-mix(in srgb, var(--env) 12%, 
 .ev-unassigned .ev-income-name { font-weight: 500; }
 .ev-unassigned .btn { flex:none; }
 
+/* Red only means "over budget" (a minus). 90% used is dark orange: still money left. */
+:root { --lvl-almost: #e0620d; }
+.lvl-critical { --lvl: var(--lvl-almost); }
+.blc-tile.lvl-critical { background: color-mix(in srgb, var(--lvl-almost) 8%, var(--surface)); }
+.glance-main.lvl-critical { background: color-mix(in srgb, var(--lvl-almost) 9%, var(--surface)); }
+.hero-over-note { margin:-8px 0 10px; font-size:0.82rem; font-weight:500; color:var(--ink-bad); }
+
+.ev-set-env { --env:#eee; display:flex; align-items:center; gap:10px; padding:8px 10px; margin-bottom:6px; border-radius:12px; background:color-mix(in srgb, var(--env) 40%, var(--surface)); border:1px solid color-mix(in srgb, var(--env) 80%, var(--border)); }
+.ev-set-env .ev-bubble { margin-right:0; }
+.ev-set-env-name { flex:1; min-width:0; font-weight:500; font-size:0.9rem; }
+.ev-set-env-name small { display:block; font-size:0.72rem; color:var(--text-muted); font-weight:400; }
+html[data-theme="dark"] .ev-set-env { background:color-mix(in srgb, var(--env) 12%, var(--surface)); border-color:var(--border); }
+
 
 /* finer text */
 b, strong { font-weight: 600; }
@@ -3672,6 +3685,10 @@ b, strong { font-weight: 600; }
           <label for="txEnvelope">Envelope</label>
           <select id="txEnvelope"></select>
         </div>
+        <div class="form-group full" id="txNewEnvWrap" hidden>
+          <label for="txNewEnv">Name of the new envelope</label>
+          <input id="txNewEnv" placeholder="e.g. Study books" maxlength="60">
+        </div>
         <div class="form-group full" id="txOldCatWrap" hidden>
           <label for="txOldCat">Category <span class="ev-label-note">(before envelopes start, like before)</span></label>
           <select id="txOldCat"></select>
@@ -3785,6 +3802,15 @@ b, strong { font-weight: 600; }
       <div>
         <div class="ev-set-label">Accent Color</div>
         <div class="theme-color-grid" id="settingsColorGrid" style="grid-template-columns:repeat(8,1fr);max-width:480px"></div>
+      </div>
+    </div>
+    <div class="ev-set-section">
+      <h3 class="ev-set-title">✉️ Envelopes</h3>
+      <div class="ev-set-note">Add your own categories, rename them, change their order or color, or remove them. Removing keeps old entries; money left in it goes back to “left over”.</div>
+      <div id="envSettingsList"></div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn btn-primary btn-sm" onclick="openEnvelopeForm('', 'spend')">+ New envelope</button>
+        <button class="btn btn-ghost btn-sm" onclick="openEnvelopeForm('', 'save')">+ New savings</button>
       </div>
     </div>
     <div class="ev-set-section">
@@ -4040,6 +4066,7 @@ const DEFAULT_ENVELOPES = [
   { id: 'env-hobbies',   name: 'Travel & Hobbies',      emoji: '✈️', kind: 'spend', color: '#e8dff5' },
   { id: 'env-gifts',     name: 'Gifts',                 emoji: '🎁', kind: 'spend', color: '#f8d7ea' },
   { id: 'env-home',      name: 'Home',                  emoji: '🛋️', kind: 'spend', color: '#e2ecd3' },
+  { id: 'env-education', name: 'Education',             emoji: '📚', kind: 'spend', color: '#d3eef5' },
 ];
 const DEFAULT_GROUPS = [
   { id: 'fg-housing',   name: 'Housing',       emoji: '🏠' },
@@ -4065,6 +4092,7 @@ const LEGACY_CAT_TO_ENV = {
   'Travel and Hobbies': 'env-hobbies',
   'Gifts': 'env-gifts',
   'Home': 'env-home',
+  'Education': 'env-education',
 };
 
 // ════════════════════════════════════════════════
@@ -4303,6 +4331,13 @@ function ensureV2(S) {
   });
   if (!S.envelopes.length) {
     S.envelopes = DEFAULT_ENVELOPES.map((e, i) => normalizeEnvelope({ ...e, order: i, createdAt: BASE_STAMP }));
+  } else {
+    // Starting envelopes added in a later version (e.g. Education) — added once, at the end
+    DEFAULT_ENVELOPES.forEach(d => {
+      if (!S.envelopes.some(e => e.id === d.id) && !(S.deleted && S.deleted[d.id])) {
+        S.envelopes.push(normalizeEnvelope({ ...d, order: S.envelopes.length, createdAt: BASE_STAMP }));
+      }
+    });
   }
   if (!S.fixedGroups.length) {
     S.fixedGroups = DEFAULT_GROUPS.map((g, i) => ({ ...g, order: i, hidden: false, createdAt: BASE_STAMP }));
@@ -6500,7 +6535,10 @@ function fillEnvelopeSelect(selectedId, extra) {
   if (save.length) html += `<optgroup label="Savings">${save.map(opt).join('')}</optgroup>`;
   const hidden = selectedId ? envById(selectedId) : null;
   if (hidden && hidden.hidden) html += `<optgroup label="Removed">${opt(hidden)}</optgroup>`;
+  html += '<option value="__new__">＋ New envelope…</option>';
   sel.innerHTML = html;
+  document.getElementById('txNewEnvWrap').hidden = true;
+  document.getElementById('txNewEnv').value = '';
   if (selectedId && [...sel.options].some(o => o.value === selectedId)) sel.value = selectedId;
   else if (extra === 'unsorted') sel.value = '';
 }
@@ -6534,7 +6572,7 @@ function updateEnvHint() {
   if (document.getElementById('txType').value !== 'expense') return;
   const envId = document.getElementById('txEnvelope').value;
   const ym = ymOfDate(document.getElementById('txDate').value);
-  if (!envId || !ym || isLegacyMonth(ym)) return;
+  if (!envId || envId === '__new__' || !ym || isLegacyMonth(ym)) return;
   const editing = editingTx();
   if (editing && !isEuroTx(editing.tx)) return;
   const env = envById(envId);
@@ -6553,6 +6591,12 @@ function updateEnvHint() {
 }
 ['txAmount', 'txDate'].forEach(id => document.getElementById(id).addEventListener('input', () => { hideCoverPanel(); updateEnvHint(); }));
 ['txEnvelope', 'txDate'].forEach(id => document.getElementById(id).addEventListener('change', () => { hideCoverPanel(); updateCategoryFields(); updateEnvHint(); }));
+// "＋ New envelope…" in the list: type a name and it is made when you save
+document.getElementById('txEnvelope').addEventListener('change', e => {
+  const isNew = e.target.value === '__new__';
+  document.getElementById('txNewEnvWrap').hidden = !isNew;
+  if (isNew) setTimeout(() => document.getElementById('txNewEnv').focus(), 30);
+});
 
 function openAddTxModal(isEdit = false, options = {}) {
   if (!canViewPrivateData()) { toast('Sign in first', true); return; }
@@ -6644,6 +6688,15 @@ document.getElementById('entryForm').addEventListener('submit', e => {
   const f = readEntryForm();
   const msg = document.getElementById('entryMessage');
   if (!(f.amount > 0) || !f.ym) { msg.textContent = '⚠ Please fill in the amount and the date.'; return; }
+  if (f.type === 'expense' && f.envId === '__new__') {
+    const name = document.getElementById('txNewEnv').value.trim();
+    if (!name) { msg.textContent = '⚠ Please give the new envelope a name.'; document.getElementById('txNewEnv').focus(); return; }
+    const existing = sortedEnvelopes().find(e => e.name.toLowerCase() === name.toLowerCase());
+    const env = existing || normalizeEnvelope({ id: 'env-' + uid(), name, emoji: '✉️', kind: 'spend', color: ENV_COLORS[(state.envelopes || []).length % ENV_COLORS.length].hex, order: sortedEnvelopes('spend').length, createdAt: nowIso() });
+    if (!existing) { state.envelopes.push(env); scheduleSave(); toast(`New envelope “${name}” ✓`); }
+    fillEnvelopeSelect(env.id);
+    f.envId = env.id;
+  }
   const y = parseYM(f.ym).year;
   if (y < YEARS[0] || y > YEARS[YEARS.length - 1]) { msg.textContent = `⚠ Please pick a date between ${YEARS[0]} and ${YEARS[YEARS.length - 1]}.`; return; }
   const editing = editingTx();
@@ -7098,6 +7151,26 @@ function resetData() {
   else if (signedIn) updateDriveUI();
 }
 
+// Settings: all envelopes in one list, each with Change and Remove
+function renderEnvelopeSettings() {
+  const el = document.getElementById('envSettingsList');
+  if (!el) return;
+  if (!canViewPrivateData()) { el.innerHTML = '<div class="ev-set-note">Sign in to manage your envelopes.</div>'; return; }
+  const row = e => `<div class="ev-set-env" style="--env:${envColor(e)}">
+      <span class="ev-bubble" aria-hidden="true">${escH(e.emoji)}</span>
+      <span class="ev-set-env-name">${escH(e.name)}<small>${e.kind === 'save' ? 'Savings' + (e.target ? ' · goal ' + fmt(e.target) : '') : 'Spending'}</small></span>
+      <button class="btn btn-ghost btn-sm" onclick="openEnvelopeForm(${jsArg(e.id)})">Change</button>
+      <button class="btn btn-danger btn-sm" onclick="removeEnvelopeFromSettings(${jsArg(e.id)})">Remove</button>
+    </div>`;
+  const spend = sortedEnvelopes('spend'), save = sortedEnvelopes('save');
+  el.innerHTML = (spend.length ? `<div class="ev-income-sub">Spending</div>${spend.map(row).join('')}` : '')
+    + (save.length ? `<div class="ev-income-sub" style="margin-top:12px">Savings</div>${save.map(row).join('')}` : '');
+}
+function removeEnvelopeFromSettings(id) {
+  const env = envById(id);
+  if (env) removeEnvelope(env);
+}
+
 function renderExportMonthSelect() {
   const sel = document.getElementById('exportMonthSelect');
   if (!sel) return;
@@ -7204,7 +7277,7 @@ function renderPage(name) {
   if (name === 'budget') renderBudget();
   if (name === 'chat') renderChat();
   if (name === 'charts') renderChartsPage();
-  if (name === 'settings') { renderExportMonthSelect(); renderThemeUI(); }
+  if (name === 'settings') { renderExportMonthSelect(); renderThemeUI(); renderEnvelopeSettings(); }
   updateFabVisibility();
 }
 
@@ -7672,8 +7745,9 @@ function legacyHomeHtml(ym) {
   const isBefore = ym < state.startMonth;
   return `
     <div class="hero-card lvl-${lvl.key}">
-      <div class="hero-label">${totalBudget > 0 ? (left >= 0 ? 'Left in the ' + escH(MONTHS[currentMonthIdx]) + ' budget' : 'Over the ' + escH(MONTHS[currentMonthIdx]) + ' budget by') : 'Spent in ' + escH(MONTHS[currentMonthIdx])}</div>
-      <div class="hero-num${left < 0 && totalBudget > 0 ? ' is-over' : ''}">${totalBudget > 0 ? money(Math.abs(left)) : money(rows.reduce((s, r) => s + r.spent, 0))}</div>
+      <div class="hero-label">${totalBudget > 0 ? 'Left in the ' + escH(MONTHS[currentMonthIdx]) + ' budget' : 'Spent in ' + escH(MONTHS[currentMonthIdx])}</div>
+      <div class="hero-num${left < 0 && totalBudget > 0 ? ' is-over' : ''}">${totalBudget > 0 ? (left < 0 ? '−' : '') + money(Math.abs(left)) : money(rows.reduce((s, r) => s + r.spent, 0))}</div>
+      ${totalBudget > 0 && left < 0 ? '<div class="hero-over-note">over budget</div>' : ''}
       ${totalBudget > 0 ? `<div class="hero-meter" aria-hidden="true"><span style="width:${Math.min(100, lvl.pct)}%"></span></div><div class="hero-sub">${money(totalSpent)} of ${money(totalBudget)} spent · ${escH(daysLeftText(ym))}</div>` : `<div class="hero-sub">${escH(daysLeftText(ym))}</div>`}
       ${isBefore ? `<button type="button" class="hero-pill" onclick="goToYM('${state.startMonth}', 'budget')">✉️ Envelopes start in ${escH(startLabel)} — plan it →</button>` : ''}
       ${heroStatsHtml(ym)}
