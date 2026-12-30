@@ -7512,7 +7512,7 @@ function renderHome() {
       <div class="hero-label">Left to spend in ${escH(MONTHS[currentMonthIdx])}</div>
       <div class="hero-num${leftToSpend < -0.004 ? ' is-over' : ''}">${fmt(leftToSpend)}</div>
       ${availAll > 0 ? `<div class="hero-meter" aria-hidden="true"><span style="width:${Math.min(100, level.pct)}%"></span></div>
-      <div class="hero-sub">${fmt(spentAll)} of ${fmt(availAll)} spent · ${escH(daysLeftText(ym))}${perDay ? ' · ' + perDay : ''}</div>` : `<div class="hero-sub">${escH(daysLeftText(ym))}</div>`}
+      <div class="hero-sub">${fmt(spentAll)} of ${fmt(availAll)} spent from envelopes · ${escH(daysLeftText(ym))}${perDay ? ' · ' + perDay : ''}</div>` : `<div class="hero-sub">${escH(daysLeftText(ym))}</div>`}
       ${poolLine}
       ${heroStatsHtml(ym)}
     </div>
@@ -7676,7 +7676,7 @@ function legacyBudgetHtml(ym) {
         <div><span>💰 Money in</span><strong>${money(income)}</strong></div>
         <div><span>📋 Planned budget</span><strong>${money(d.totalBudget)}</strong></div>
         <div><span>💸 Spent</span><strong>${money(d.totalSpentAll)}</strong></div>
-        <div><span>✅ Left in budget</span><strong class="${d.totalBudget - d.totalSpent < 0 ? 'ev-neg' : ''}">${money(d.totalBudget - d.totalSpent)}</strong></div>
+        <div><span>✅ Left in budget</span><strong class="${d.totalBudget - d.totalSpentAll < 0 ? 'ev-neg' : ''}">${money(d.totalBudget - d.totalSpentAll)}</strong></div>
       </div>
     </div>
     <div class="card">
@@ -7726,7 +7726,8 @@ function legacyMonthData(ym) {
 }
 
 function legacyHomeHtml(ym) {
-  const { money, rows, totalBudget, totalSpent } = legacyMonthData(ym);
+  // All spending counts against the budget — also categories that had no budget (e.g. Gifts)
+  const { money, rows, totalBudget, totalSpentAll: totalSpent } = legacyMonthData(ym);
   const lvl = getBudgetLevel(totalSpent, totalBudget);
   const left = totalBudget - totalSpent;
   const tiles = rows.map(r => {
