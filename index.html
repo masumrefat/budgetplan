@@ -3511,6 +3511,23 @@ html[data-theme="dark"] .lg-row { background:color-mix(in srgb, var(--env) 12%, 
 .ev-set-env-name small { display:block; font-size:0.72rem; color:var(--text-muted); font-weight:400; }
 html[data-theme="dark"] .ev-set-env { background:color-mix(in srgb, var(--env) 12%, var(--surface)); border-color:var(--border); }
 
+/* Charts: year by category */
+.yc-head, .yc-row { display:grid; grid-template-columns:minmax(0,1fr) 92px 92px; gap:8px; align-items:center; }
+.yc-head { font-size:0.72rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-soft); padding:0 0 6px; border-bottom:1px solid var(--border); margin-top:6px; }
+.yc-head span:not(:first-child), .yc-year, .yc-avg { text-align:right; font-variant-numeric:tabular-nums; }
+.yc-row { padding:9px 0 4px; }
+.yc-name { display:flex; align-items:center; gap:8px; min-width:0; font-size:0.9rem; }
+.yc-name span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.yc-ico { width:26px; height:26px; flex:none; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:0.85rem; background:var(--surface2); }
+.yc-year { font-size:0.86rem; color:var(--text-muted); }
+.yc-avg { font-size:0.95rem; font-weight: 500; color:var(--text); }
+.yc-bar { grid-column:1 / -1; height:5px; border-radius:999px; background:color-mix(in srgb, var(--text) 6%, transparent); overflow:hidden; }
+.yc-bar span { display:block; height:100%; border-radius:999px; }
+.yc-total { border-top:1.5px solid var(--border); margin-top:6px; padding-top:12px; }
+.yc-total .yc-name { font-weight: 500; }
+.yc-total .yc-year { color:var(--text); font-weight:500; }
+@media (max-width:700px) { .yc-head, .yc-row { grid-template-columns:minmax(0,1fr) 80px 80px; } }
+
 
 /* finer text */
 b, strong { font-weight: 600; }
@@ -3757,6 +3774,10 @@ b, strong { font-weight: 600; }
     <details class="viz-table-toggle"><summary>Show the numbers</summary><div id="monthlyTable"></div></details>
   </div>
   <div class="card">
+    <div class="section-head"><div class="card-title">📆 Year by category</div><div class="viz-caption">What a month costs, on average</div></div>
+    <div id="yearCatBody"></div>
+  </div>
+  <div class="card">
     <div class="section-head"><div class="card-title">↕️ Compared with last month</div><div class="viz-caption" id="compareCaption"></div></div>
     <div id="compareBody"></div>
   </div>
@@ -3837,6 +3858,7 @@ b, strong { font-weight: 600; }
         <button class="btn btn-danger btn-sm" onclick="resetData()" title="Removes the copy saved in this browser only. Shared Drive data is not deleted.">🗑 Clear this device</button>
       </div>
       <div class="ev-set-note" style="margin-top:8px">Import adds the entries from a backup file (nothing is deleted). “Clear this device” only removes the copy saved in this browser — your shared Drive data stays safe.</div>
+      <div class="ev-set-note"><strong>App version: 31 Dec 2026 (v9)</strong></div>
       <div class="ev-set-note">This version saves to its own Drive file and only reads the old app's file, so entries made in the old app still show up here.</div>
     </div>
   </div>
@@ -6098,20 +6120,46 @@ function renderBudget() {
     ${incomeCardHtml(ym)}
     <div class="card">
       <div class="section-head">
-        <div class="card-title">🛒 Spending envelopes <span class="ev-card-sub">put in for ${escH(MONTHS[currentMonthIdx])}</span></div>
+        <div class="card-title">🛒 Spending envelopes</div>
         <button class="btn btn-ghost btn-sm" onclick="openEnvelopeForm('', 'spend')">+ Envelope</button>
       </div>
+      ${envTotalsTopHtml('spend', ym, l)}
       ${spend.map(e => budgetRowHtml(e, ym, l)).join('') || '<div class="empty-state" style="padding:14px">No spending envelopes yet.</div>'}
+      ${envTotalsRowHtml('spend', ym, l)}
     </div>
     <div class="card">
       <div class="section-head">
-        <div class="card-title">💰 Savings <span class="ev-card-sub">for bigger planned things</span></div>
+        <div class="card-title">💰 Savings</div>
         <button class="btn btn-ghost btn-sm" onclick="openEnvelopeForm('', 'save')">+ Savings</button>
       </div>
+      ${save.length ? envTotalsTopHtml('save', ym, l) : ''}
       ${unassignedBannerHtml(ym, l)}
       ${save.map(e => budgetRowHtml(e, ym, l)).join('') || '<div class="ev-set-note" style="padding:4px 2px 2px">No savings yet. Add one for things like the car or a vacation.</div>'}
+      ${save.length ? envTotalsRowHtml('save', ym, l) : ''}
     </div>
     ${fixedManageHtml(ym)}`;
+}
+
+// Totals for a group of envelopes: what you put in this month, and what is in them now.
+function envTotals(kind, l) {
+  const list = sortedEnvelopes(kind);
+  return {
+    putIn: Math.round(list.reduce((s, e) => s + (l.budgets[e.id] || 0), 0) * 100) / 100,
+    inside: Math.round(list.reduce((s, e) => s + (l.envEnd[e.id] || 0), 0) * 100) / 100,
+    count: list.length,
+  };
+}
+function envTotalsTopHtml(kind, ym, l) {
+  const t = envTotals(kind, l);
+  return `<div class="ev-fixed-big" data-total-top="${kind}">${fmt(t.putIn)}<span>put in for ${escH(MONTHS[parseYM(ym).monthIdx])} · ${fmt(t.inside)} in ${kind === 'save' ? 'savings' : 'the envelopes'} now</span></div>`;
+}
+function envTotalsRowHtml(kind, ym, l) {
+  const t = envTotals(kind, l);
+  return `<div class="ev-income-row ev-income-total" data-total-row="${kind}" style="margin-top:6px;--env:${kind === 'save' ? '#d3eef5' : '#fcf4dd'}">
+    <span class="ev-bubble" aria-hidden="true">${kind === 'save' ? '💰' : '🛒'}</span>
+    <span class="ev-income-text"><span class="ev-income-name">${kind === 'save' ? 'Total savings' : 'Total envelopes'}</span><span class="ev-income-meta">${escH(MONTHS[parseYM(ym).monthIdx])} · ${t.count} ${kind === 'save' ? 'savings' : 'envelopes'} · ${fmt(t.inside)} inside now</span></span>
+    <span class="ev-income-amt">${fmt(t.putIn)}</span>
+  </div>`;
 }
 
 // Save a budget box as soon as you leave it.
@@ -6147,6 +6195,12 @@ function refreshBudgetNumbers() {
     tmp.innerHTML = assignCardHtml(ym, l);
     card.replaceWith(tmp.firstElementChild);
   }
+  ['spend', 'save'].forEach(kind => {
+    const top = wrap.querySelector(`[data-total-top="${kind}"]`);
+    if (top) { const tmp = document.createElement('div'); tmp.innerHTML = envTotalsTopHtml(kind, ym, l); top.replaceWith(tmp.firstElementChild); }
+    const row = wrap.querySelector(`[data-total-row="${kind}"]`);
+    if (row) { const tmp = document.createElement('div'); tmp.innerHTML = envTotalsRowHtml(kind, ym, l); row.replaceWith(tmp.firstElementChild); }
+  });
   wrap.querySelectorAll('.ev-brow').forEach(row => {
     const bal = l.envEnd[row.dataset.env] || 0;
     const b = row.querySelector('[data-num="bal"]');
@@ -7693,18 +7747,22 @@ function legacyBudgetHtml(ym) {
 function legacyMonthData(ym) {
   const cur = monthCurrency(ym);
   const money = cur === 'EUR' ? fmt : fmtYen;
-  const inCur = x => (cur === 'EUR') === (x.currency === 'EUR');
+  // In a euro month, an entry saved in yen is converted, so every entry counts
+  // (the same total as "Spent in …"). A month from Japan stays in yen.
+  const val = x => cur === 'EUR' ? toEuro(x.amount, x.currency === 'EUR' ? 'EUR' : 'JPY') : (x.currency === 'EUR' ? null : (Number(x.amount) || 0));
   const spent = {}, fixedCats = new Set(), otherCats = new Set();
   monthTransactions(ym).forEach(t => {
-    if (t.type !== 'expense' || !inCur(t)) return;
+    const v = t.type === 'expense' ? val(t) : null;
+    if (v == null) return;
     const c = t.category || 'Other';
-    spent[c] = (spent[c] || 0) + (Number(t.amount) || 0);
+    spent[c] = (spent[c] || 0) + v;
     otherCats.add(c);
   });
   legacyOwnList(state, ym, 'fixedExpenses').forEach(f => {
-    if (!inCur(f)) return;
+    const v = val(f);
+    if (v == null) return;
     const c = f.category || 'Other';
-    spent[c] = (spent[c] || 0) + (Number(f.amount) || 0);
+    spent[c] = (spent[c] || 0) + v;
     fixedCats.add(c);
   });
   const cats = [...new Set(LEGACY_EXPENSE_CATS.concat(Object.keys(spent)))];
@@ -7916,10 +7974,54 @@ function renderCompareLastMonth() {
     ${ym === thisYMKey() ? `<div class="cmp-note">${escH(MONTHS[currentMonthIdx])} is not finished yet, so its numbers can still go up.</div>` : ''}`;
 }
 
+// For the selected year: total per category and the average per month.
+// Only months that have entries count for the average (and months that haven't come yet don't).
+function renderYearByCategory() {
+  const el = document.getElementById('yearCatBody');
+  if (!el) return;
+  if (!canViewPrivateData()) return lockedViz('yearCatBody');
+  const year = currentYear;
+  const yms = MONTHS.map((_, i) => ymKey(year, i)).filter(ym => ym <= thisYMKey());
+  // A year that is all before the envelopes keeps the old categories; otherwise everything in envelopes
+  const mode = yms.every(ym => isLegacyMonth(ym)) ? undefined : 'envelope';
+  const totals = new Map();
+  let months = 0;
+  yms.forEach(ym => {
+    const groups = spendingGroups(ym, mode);
+    if (!groups.length) return;
+    months++;
+    groups.forEach(g => {
+      const t = totals.get(g.key) || { ...g, amount: 0, monthsWith: 0 };
+      t.amount = Math.round((t.amount + g.amount) * 100) / 100;
+      t.monthsWith++;
+      totals.set(g.key, t);
+    });
+  });
+  if (!months) { el.innerHTML = `<div class="viz-empty">No spending recorded in ${year} yet.</div>`; return; }
+  const rows = [...totals.values()].sort((a, b) => b.amount - a.amount);
+  const yearTotal = rows.reduce((s, r) => s + r.amount, 0);
+  const max = rows[0].amount;
+  el.innerHTML = `<p class="viz-sentence">In ${year} (${months} month${months === 1 ? '' : 's'} with entries) you spent <b>${fmt(yearTotal)}</b>. A normal month costs about <b>${fmt(yearTotal / months)}</b>.</p>
+    <div class="yc-head"><span>Category</span><span>Year</span><span>Per month</span></div>
+    <div class="yc-list">${rows.map(r => `<div class="yc-row">
+        <div class="yc-name"><span class="yc-ico" style="background:${r.color}" aria-hidden="true">${escH(r.icon)}</span><span>${escH(r.label)}</span></div>
+        <div class="yc-year">${fmt(r.amount)}</div>
+        <div class="yc-avg">${fmt(r.amount / months)}</div>
+        <div class="yc-bar" aria-hidden="true"><span style="width:${Math.max(1, (r.amount / max) * 100).toFixed(1)}%;background:color-mix(in srgb, ${r.color} 72%, #8a7a62 28%)"></span></div>
+      </div>`).join('')}</div>
+    <div class="yc-row yc-total">
+      <div class="yc-name"><span class="yc-ico" aria-hidden="true">🧮</span><span>Total</span></div>
+      <div class="yc-year">${fmt(yearTotal)}</div>
+      <div class="yc-avg">${fmt(yearTotal / months)}</div>
+    </div>
+    <div class="cmp-note">“Per month” = the year's total ÷ ${months} month${months === 1 ? '' : 's'} with entries. Use it as a guide when you plan your envelopes.</div>`;
+}
+
 function renderChartsPage() {
   renderGlance();
   renderWhereMoneyWent();
   renderMonthlySpending();
+  renderYearByCategory();
   renderCompareLastMonth();
 }
 
