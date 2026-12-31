@@ -3837,7 +3837,6 @@ b, strong { font-weight: 600; }
         <button class="btn btn-danger btn-sm" onclick="resetData()" title="Removes the copy saved in this browser only. Shared Drive data is not deleted.">🗑 Clear this device</button>
       </div>
       <div class="ev-set-note" style="margin-top:8px">Import adds the entries from a backup file (nothing is deleted). “Clear this device” only removes the copy saved in this browser — your shared Drive data stays safe.</div>
-      <div class="ev-set-note"><strong>App version: 30 Dec 2026 (v7)</strong></div>
       <div class="ev-set-note">This version saves to its own Drive file and only reads the old app's file, so entries made in the old app still show up here.</div>
     </div>
   </div>
@@ -7694,22 +7693,18 @@ function legacyBudgetHtml(ym) {
 function legacyMonthData(ym) {
   const cur = monthCurrency(ym);
   const money = cur === 'EUR' ? fmt : fmtYen;
-  // In a euro month, an entry saved in yen is converted, so every entry counts
-  // (the same total as "Spent in …"). A month from Japan stays in yen.
-  const val = x => cur === 'EUR' ? toEuro(x.amount, x.currency === 'EUR' ? 'EUR' : 'JPY') : (x.currency === 'EUR' ? null : (Number(x.amount) || 0));
+  const inCur = x => (cur === 'EUR') === (x.currency === 'EUR');
   const spent = {}, fixedCats = new Set(), otherCats = new Set();
   monthTransactions(ym).forEach(t => {
-    const v = t.type === 'expense' ? val(t) : null;
-    if (v == null) return;
+    if (t.type !== 'expense' || !inCur(t)) return;
     const c = t.category || 'Other';
-    spent[c] = (spent[c] || 0) + v;
+    spent[c] = (spent[c] || 0) + (Number(t.amount) || 0);
     otherCats.add(c);
   });
   legacyOwnList(state, ym, 'fixedExpenses').forEach(f => {
-    const v = val(f);
-    if (v == null) return;
+    if (!inCur(f)) return;
     const c = f.category || 'Other';
-    spent[c] = (spent[c] || 0) + v;
+    spent[c] = (spent[c] || 0) + (Number(f.amount) || 0);
     fixedCats.add(c);
   });
   const cats = [...new Set(LEGACY_EXPENSE_CATS.concat(Object.keys(spent)))];
